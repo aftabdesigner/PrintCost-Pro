@@ -1,5 +1,6 @@
 package com.printcostpro.feature.calculator
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +69,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.printcostpro.core.common.calc.CompareOrderSizes
 import com.printcostpro.core.common.calc.CurrencyFormatter
+import com.printcostpro.core.common.calc.DtfDtgCalculator
+import com.printcostpro.core.common.calc.DtfDtgInputs
+import com.printcostpro.core.common.calc.EmbroideryCalculator
+import com.printcostpro.core.common.calc.EmbroideryInputs
+import com.printcostpro.core.common.calc.GangSheetCalculator
+import com.printcostpro.core.common.calc.GangSheetInputs
+import com.printcostpro.core.common.calc.ScreenPrintCalculator
+import com.printcostpro.core.common.calc.ScreenPrintInputs
+import com.printcostpro.core.common.calc.SublimationCalculator
+import com.printcostpro.core.common.calc.SublimationInputs
+import com.printcostpro.core.common.model.CostBreakdown
 import com.printcostpro.core.common.model.PricingMode
 import com.printcostpro.core.common.model.PrintMode
 import com.printcostpro.core.designsystem.R
@@ -130,6 +143,7 @@ fun CalculatorRoute(
             onNewJob = onNewJob,
             onUpdateRecipe = { viewModel.saveRecipe(true) },
             onReviewRates = viewModel::markRatesReviewed,
+            onCompareQuantity = viewModel::applyCompareQuantity,
             batchCsv = viewModel::batchCsv,
         )
     }
@@ -149,6 +163,7 @@ fun CalculatorScreen(
     onNewJob: () -> Unit = {},
     onUpdateRecipe: () -> Unit = {},
     onReviewRates: () -> Unit = {},
+    onCompareQuantity: (Int) -> Unit = {},
     batchCsv: () -> String? = { null },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -360,6 +375,22 @@ fun CalculatorScreen(
             item(key = "result", contentType = "result") {
                 ResultCard(state, symbol)
             }
+            item(key = "compare", contentType = "compare") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(palette.tone)
+                        .clickable { onUpdate { it.copy(showCompare = true) } }
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Compare order sizes", color = palette.accent, style = MaterialTheme.typography.titleMedium)
+                    Text("↗", color = palette.accent)
+                }
+            }
             if (state.mode == PrintMode.GANG_SHEET && state.gang != null && state.result.isValid) {
                 item(key = "gang", contentType = "gang") {
                     GangLayoutCard(state)
@@ -469,6 +500,16 @@ fun CalculatorScreen(
             }
         }
     }
+    if (state.showCompare) {
+        ModalBottomSheet(
+            onDismissRequest = { onUpdate { it.copy(showCompare = false) } },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CompareOrderSheet(state, symbol, onCompareQuantity) {
+                onUpdate { it.copy(showCompare = false) }
+            }
+        }
+    }
     if (state.showGuide) {
         ModalBottomSheet(
             onDismissRequest = { onUpdate { it.copy(showGuide = false) } },
@@ -515,42 +556,29 @@ private fun ResultCard(state: CalculatorUiState, symbol: String) {
         if (result.grossProfit <= 0.0) {
             Text("Zero profit. Raise the selling price or lower costs.", color = Color(0xFFFFD28A))
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("Gross profit", color = Color(0xFFC3C7BD))
+                Text(
+                    CurrencyFormatter.format(result.grossProfit, symbol),
+                    modifier = Modifier.priceStamp(result.grossProfit),
+                    style = TabularPrice,
+                    color = AcidLime,
+                )
+            }
+            MarginRing(result.profitMarginPercent)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("Selling price", color = Color(0xFFC3C7BD))
-                Text(
-                    CurrencyFormatter.format(result.unitSuggestedPrice, symbol),
-                    modifier = Modifier.priceStamp(result.unitSuggestedPrice),
-                    style = TabularPrice,
-                    color = Color.White,
-                )
+                Text(CurrencyFormatter.format(result.unitSuggestedPrice, symbol), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Unit cost ${CurrencyFormatter.format(result.unitCost, symbol)}", color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("Order total", color = Color(0xFFC3C7BD))
-                Text(
-                    CurrencyFormatter.format(result.suggestedPrice, symbol),
-                    modifier = Modifier.priceStamp(result.suggestedPrice),
-                    style = TabularPrice,
-                    color = Color.White,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "${"%.1f".format(result.profitMarginPercent)}% margin",
-                    modifier = Modifier
-                        .priceStamp(result.profitMarginPercent)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color(0xFF133F36))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = AcidLime,
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Text(CurrencyFormatter.format(result.suggestedPrice, symbol), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Total cost ${CurrencyFormatter.format(result.totalCost, symbol)}", color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
             }
-        }
-        Spacer(Modifier.height(4.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            MiniStat("Unit cost", CurrencyFormatter.format(result.unitCost, symbol))
-            MiniStat("Total cost", CurrencyFormatter.format(result.totalCost, symbol))
-            MiniStat("Gross profit", CurrencyFormatter.format(result.grossProfit, symbol), AcidLime)
         }
     }
 }
@@ -777,4 +805,81 @@ private fun artworkFor(mode: PrintMode): Int = when (mode) {
     PrintMode.SUBLIMATION -> R.drawable.artwork_2
     PrintMode.SCREEN_PRINT -> R.drawable.artwork_3
     PrintMode.GANG_SHEET -> R.drawable.artwork_4
+}
+
+@Composable
+private fun MarginRing(percent: Double) {
+    val sweep = ((percent.coerceIn(0.0, 100.0) / 100.0) * 360.0).toFloat()
+    Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(72.dp)) {
+            drawArc(Color(0xFF394944), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
+            drawArc(AcidLime, -90f, sweep, false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx()))
+        }
+        Text("${percent.toInt()}%", color = AcidLime, fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+private fun CompareOrderSheet(
+    state: CalculatorUiState,
+    symbol: String,
+    onPick: (Int) -> Unit,
+    onClose: () -> Unit,
+) {
+    val palette = pressQuotePalette()
+    val current = state.quantity.toIntOrNull() ?: 1
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Compare order sizes", style = MaterialTheme.typography.headlineMedium)
+            Text("✕", modifier = Modifier.clickable(onClick = onClose).padding(12.dp), color = palette.ink)
+        }
+        Text("Same rates, recalculated for each quantity.", color = palette.mut)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Quantity", color = palette.mut)
+            Text("Unit price", color = palette.mut)
+            Text("Gross profit", color = palette.mut)
+        }
+        CompareOrderSizes.quantities(current).forEach { row ->
+            val result = calculateForQuantity(state, row.quantity)
+            val selected = row.quantity == current
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (selected) palette.tone else palette.soft)
+                    .clickable { onPick(row.quantity) }
+                    .padding(14.dp)
+                    .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(row.quantity.toString(), style = MaterialTheme.typography.titleMedium)
+                Text(CurrencyFormatter.format(result.unitSuggestedPrice, symbol), style = MaterialTheme.typography.titleMedium)
+                Text(CurrencyFormatter.format(result.grossProfit, symbol), color = palette.gain, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Text("Tap a row to use that quantity.", color = palette.mut, modifier = Modifier.padding(bottom = 16.dp))
+    }
+}
+
+private fun calculateForQuantity(state: CalculatorUiState, quantity: Int): CostBreakdown {
+    val pricing = state.pricingPercent.toDoubleOrNull() ?: 0.0
+    val waste = state.wastePercent.toDoubleOrNull() ?: 0.0
+    fun s(value: String) = value.toDoubleOrNull() ?: 0.0
+    return when (state.mode) {
+        PrintMode.DTF_DTG -> DtfDtgCalculator.calculate(
+            DtfDtgInputs(s(state.garmentCost), s(state.transferOrInkCost), s(state.filmPowderCost), s(state.pressMinutes), s(state.laborRate), s(state.overhead), waste, quantity, state.pricingMode, pricing),
+        )
+        PrintMode.EMBROIDERY -> EmbroideryCalculator.calculate(
+            EmbroideryInputs(s(state.stitchCount), s(state.ratePerThousand), s(state.digitizingFee), s(state.threadBacking), s(state.garmentCost), s(state.embroideryLabor), waste, quantity, state.pricingMode, pricing),
+        )
+        PrintMode.SUBLIMATION -> SublimationCalculator.calculate(
+            SublimationInputs(s(state.blankCost), s(state.paperInkTape), s(state.pressMinutes), s(state.laborRate), waste, quantity, state.pricingMode, pricing),
+        )
+        PrintMode.SCREEN_PRINT -> ScreenPrintCalculator.calculate(
+            ScreenPrintInputs(s(state.garmentCost), s(state.screensSetupFee), state.inkColors.toIntOrNull() ?: 0, s(state.inkCostPerColor), s(state.screenLabor), waste, quantity, state.pricingMode, pricing),
+        )
+        PrintMode.GANG_SHEET -> GangSheetCalculator.calculate(
+            GangSheetInputs(s(state.sheetWidth), s(state.sheetHeight), s(state.designWidth), s(state.designHeight), s(state.spacing), s(state.margin), s(state.sheetCost), quantity, state.useCentimeters, state.pricingMode, pricing),
+        ).breakdown
+    }
 }

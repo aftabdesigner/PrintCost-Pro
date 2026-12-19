@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +23,13 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -122,6 +127,7 @@ fun TemplatesRoute(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TemplateReviewRoute(
     mode: PrintMode,
@@ -132,6 +138,7 @@ fun TemplateReviewRoute(
     val symbol by viewModel.symbol.collectAsStateWithLifecycle()
     val palette = pressQuotePalette()
     val preview = starterState(mode, CalculatorUiState())
+    var showReview by remember { mutableStateOf(true) }
     Column(
         Modifier
             .fillMaxSize()
@@ -165,8 +172,32 @@ fun TemplateReviewRoute(
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
-        PrimaryAction("Use reviewed costs ✓", onClick = { viewModel.useTemplate(mode, onUse) })
+        PrimaryAction("Use reviewed costs ✓", onClick = { showReview = true })
         Spacer(Modifier.height(8.dp))
+    }
+    if (showReview) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showReview = false },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Use these rates?", style = MaterialTheme.typography.headlineMedium)
+                    Text("✕", modifier = Modifier.clickable { showReview = false }.padding(8.dp))
+                }
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(palette.tone),
+                    contentAlignment = Alignment.Center,
+                ) { Text("✓", color = palette.accent, style = MaterialTheme.typography.titleLarge) }
+                Text("These are example costs. Check that they match your shop before using them in a quote.")
+                PrimaryAction("I reviewed the rates", onClick = { viewModel.useTemplate(mode, onUse) })
+                Text(
+                    "Cancel",
+                    color = palette.accent,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).clickable { showReview = false }.padding(12.dp),
+                )
+            }
+        }
     }
 }
 

@@ -48,6 +48,9 @@ data class QuoteEditorUiState(
     val showZoom: Boolean = false,
     val imageError: Boolean = false,
     val showLogo: Boolean = true,
+    val showBelowCost: Boolean = false,
+    val previewAnyway: Boolean = false,
+    val createdAtEpochMs: Long = 0L,
 )
 
 sealed interface QuotesEvent {

@@ -108,6 +108,10 @@ data class SplashUiState(
     val language: String = "en",
     val languageQuery: String = "",
     val ready: Boolean = false,
+    val firstLaunch: Boolean = true,
+    val trialQty: Int = 50,
+    val sheetRotated: Boolean = true,
+    val replay: Boolean = false,
 )
 
 private var splashConsumed = false
@@ -125,9 +129,16 @@ class SplashViewModel @Inject constructor(
         viewModelScope.launch {
             val savedLanguage = preferences.language.first()
             val returning = preferences.firstRunComplete.first()
-            _uiState.value = _uiState.value.copy(language = savedLanguage)
+            _uiState.value = _uiState.value.copy(language = savedLanguage, firstLaunch = !returning)
             val warmReturn = splashConsumed
-            delay(if (warmReturn) 0L else 960L)
+            delay(
+                com.printcostpro.core.common.firstrun.SplashTiming.durationMs(
+                    firstLaunch = !returning,
+                    replay = false,
+                    reducedMotion = false,
+                    warmResume = warmReturn,
+                ),
+            )
             splashConsumed = true
             analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
             applySnapshot(FirstRunFlow.afterSplash(returning), savedLanguage)
@@ -143,6 +154,14 @@ class SplashViewModel @Inject constructor(
 
     fun setLanguageQuery(query: String) {
         _uiState.value = _uiState.value.copy(languageQuery = query)
+    }
+
+    fun setTrialQty(quantity: Int) {
+        _uiState.value = _uiState.value.copy(trialQty = quantity)
+    }
+
+    fun setSheetRotated(rotated: Boolean) {
+        _uiState.value = _uiState.value.copy(sheetRotated = rotated)
     }
 
     fun continueFromLanguage() {
@@ -246,6 +265,14 @@ class TourViewModel @Inject constructor(
         }
     }
 
+    fun setTrialQty(quantity: Int) {
+        _uiState.value = _uiState.value.copy(trialQty = quantity)
+    }
+
+    fun setSheetRotated(rotated: Boolean) {
+        _uiState.value = _uiState.value.copy(sheetRotated = rotated)
+    }
+
     fun nextIntro() {
         val next = (_uiState.value.introIndex + 1).coerceAtMost(FirstRunFlow.ONBOARDING_PAGE_COUNT - 1)
         _uiState.value = _uiState.value.copy(introIndex = next)
@@ -278,20 +305,24 @@ fun SplashRoute(
         label = "firstRun",
     ) { step ->
         when (step) {
-            FirstRunStep.SPLASH, FirstRunStep.DONE -> SplashScreen()
-            FirstRunStep.LANGUAGE -> LanguageScreen(
+            FirstRunStep.SPLASH, FirstRunStep.DONE -> StudioSplashScreen()
+            FirstRunStep.LANGUAGE -> StudioLanguageScreen(
                 state = state,
                 firstRun = true,
                 onQuery = viewModel::setLanguageQuery,
                 onSelect = viewModel::setLanguage,
                 onContinue = viewModel::continueFromLanguage,
             )
-            FirstRunStep.INTRO -> OnboardingScreen(
+            FirstRunStep.INTRO -> StudioOnboardingScreen(
                 index = state.introIndex,
                 language = state.language,
+                trialQty = state.trialQty,
+                sheetRotated = state.sheetRotated,
                 onSkip = viewModel::skip,
                 onContinue = viewModel::nextIntro,
                 onBack = viewModel::backIntro,
+                onTrialQty = viewModel::setTrialQty,
+                onSheetRotated = viewModel::setSheetRotated,
             )
         }
     }

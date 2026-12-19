@@ -122,6 +122,12 @@ class RecipesViewModel @Inject constructor(
         viewModelScope.launch {
             val current = state.editing
             if (current != null && current.id == 0L && uiState.value.limitReached) return@launch
+            val duplicate = recipeRepository.all().any { recipe ->
+                recipe.mode == state.draftMode &&
+                    recipe.id != (current?.id ?: 0L) &&
+                    com.printcostpro.core.common.quote.NameUniqueness.isDuplicate(name, listOf(recipe.name))
+            }
+            if (duplicate) return@launch
             recipeRepository.save(
                 CostRecipe(
                     id = current?.id ?: 0L,

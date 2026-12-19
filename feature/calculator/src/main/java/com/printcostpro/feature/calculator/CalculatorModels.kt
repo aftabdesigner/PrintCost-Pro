@@ -51,6 +51,7 @@ data class CalculatorUiState(
     val showPricing: Boolean = false,
     val showRecipes: Boolean = false,
     val showGuide: Boolean = false,
+    val showCompare: Boolean = false,
     val jobLabel: String = "SAMPLE JOB",
     val sourceRecipeId: Long = 0L,
     val pricedCurrency: String = "USD",

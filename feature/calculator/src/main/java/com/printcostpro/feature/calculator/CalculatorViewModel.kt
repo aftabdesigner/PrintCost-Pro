@@ -46,6 +46,7 @@ class CalculatorViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val methodCopies = mutableMapOf<PrintMode, CalculatorUiState>()
     private val _uiState = MutableStateFlow(CalculatorUiState())
     val uiState: StateFlow<CalculatorUiState> = _uiState.asStateFlow()
 
@@ -85,8 +86,13 @@ class CalculatorViewModel @Inject constructor(
     }
 
     fun onMode(mode: PrintMode) {
-        _uiState.update { starterState(mode, it).copy(showCosts = false, showPricing = false, showRecipes = false) }
+        _uiState.update { MethodSwitching.switch(it, methodCopies, mode) }
         recalculate()
+        persistWorkingJob()
+    }
+
+    fun applyCompareQuantity(quantity: Int) {
+        update { it.copy(quantity = quantity.coerceAtLeast(1).toString(), showCompare = false) }
     }
 
     fun resetStarter() {
@@ -136,7 +142,16 @@ class CalculatorViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             try {
-                val name = state.recipeName.ifBlank { "${state.mode.name.replace('_', ' ')} recipe" }
+                val name = state.recipeName.ifBlank { "${state.mode.name.replace('_', ' ')} recipe" }.trim()
+                val duplicate = recipeRepository.all().any { recipe ->
+                    recipe.mode == state.mode &&
+                        recipe.id != (if (updateExisting) state.sourceRecipeId else 0L) &&
+                        com.printcostpro.core.common.quote.NameUniqueness.isDuplicate(name, listOf(recipe.name))
+                }
+                if (duplicate) {
+                    emit(CalculatorEvent.Message("A recipe with that name already exists for this method."))
+                    return@launch
+                }
                 recipeRepository.save(
                     CostRecipe(
                         id = if (updateExisting) state.sourceRecipeId else 0L,

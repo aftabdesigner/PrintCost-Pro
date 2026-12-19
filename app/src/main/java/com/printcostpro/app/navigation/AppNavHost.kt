@@ -70,10 +70,11 @@ fun AppNavHost() {
                     PressQuoteNavItem(
                         selected = destination?.hasRoute<JobChoicesRoute>() == true ||
                             destination?.hasRoute<CalculatorRoute>() == true ||
-                            destination?.hasRoute<CalculatorRecipeRoute>() == true,
+                            destination?.hasRoute<CalculatorRecipeRoute>() == true ||
+                            destination?.hasRoute<CalculatorStarterRoute>() == true,
                         onClick = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.Calculate,
-                        label = "Calculator",
+                        label = "Home",
                     )
                     PressQuoteNavItem(
                         selected = destination?.hasRoute<QuotesRoute>() == true,
@@ -134,6 +135,9 @@ fun AppNavHost() {
                     onLanguage = { navController.navigate(LanguageRoute) },
                     onTour = { navController.navigate(TourRoute) },
                     onCurrency = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                    onPro = { navController.navigate(PaywallRoute("general")) },
+                    onTemplate = { mode -> navController.navigate(TemplateReviewRoute(mode)) },
+                    onDebugLauncher = { navController.navigate(DebugLauncherRoute) },
                 )
             }
             composable<PrintMethodsRoute> {
@@ -170,9 +174,11 @@ fun AppNavHost() {
             composable<TourRoute> {
                 val viewModel: com.printcostpro.app.splash.TourViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
-                com.printcostpro.app.splash.OnboardingScreen(
+                com.printcostpro.app.splash.StudioOnboardingScreen(
                     index = state.introIndex,
                     language = state.language,
+                    trialQty = state.trialQty,
+                    sheetRotated = state.sheetRotated,
                     onSkip = { navController.popBackStack() },
                     onContinue = {
                         if (state.introIndex >= 2) navController.popBackStack() else viewModel.nextIntro()
@@ -180,6 +186,8 @@ fun AppNavHost() {
                     onBack = {
                         if (!viewModel.backIntro()) navController.popBackStack()
                     },
+                    onTrialQty = viewModel::setTrialQty,
+                    onSheetRotated = viewModel::setSheetRotated,
                 )
             }
             composable<CalculatorRoute> {
@@ -264,7 +272,7 @@ fun AppNavHost() {
             composable<LanguageRoute> {
                 val viewModel: com.printcostpro.app.splash.LanguageViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
-                com.printcostpro.app.splash.LanguageScreen(
+                com.printcostpro.app.splash.StudioLanguageScreen(
                     state = state,
                     firstRun = false,
                     onQuery = viewModel::setLanguageQuery,
@@ -275,6 +283,25 @@ fun AppNavHost() {
             composable<PaywallRoute> { entry ->
                 val route = entry.toRoute<PaywallRoute>()
                 PaywallScreen(reason = route.reason, onClose = { navController.popBackStack() })
+            }
+            composable<DebugLauncherRoute> {
+                if (com.printcostpro.app.BuildConfig.DEBUG) {
+                    com.printcostpro.app.debug.DebugStateLauncherRoute(
+                        onOpen = { id, dark ->
+                            navController.navigate(DebugStateRoute(id, dark))
+                        },
+                        onClose = { navController.popBackStack() },
+                    )
+                }
+            }
+            composable<DebugStateRoute> { entry ->
+                val route = entry.toRoute<DebugStateRoute>()
+                com.printcostpro.app.debug.DebugStateHost(
+                    stateId = route.id,
+                    dark = route.dark,
+                    onClose = { navController.popBackStack() },
+                    onOpenPaywall = { navController.navigate(PaywallRoute(it)) },
+                )
             }
         }
     }

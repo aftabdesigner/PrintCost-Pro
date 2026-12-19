@@ -175,10 +175,10 @@ fun PrimaryAction(
             .heightIn(min = 48.dp)
             .ctaPop()
             .pressScale(pressed)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(15.dp))
             .background(CobaltBrush),
         enabled = enabled,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(15.dp),
         interactionSource = interaction,
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
     ) {

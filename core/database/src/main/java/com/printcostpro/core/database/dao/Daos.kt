@@ -16,6 +16,9 @@ interface CostRecipeDao {
     @Query("SELECT * FROM cost_recipes ORDER BY updatedAtEpochMs DESC")
     fun observeAll(): Flow<List<CostRecipeEntity>>
 
+    @Query("SELECT * FROM cost_recipes ORDER BY updatedAtEpochMs DESC")
+    suspend fun getAll(): List<CostRecipeEntity>
+
     @Query("SELECT * FROM cost_recipes WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CostRecipeEntity?
 
@@ -30,6 +33,9 @@ interface CostRecipeDao {
 interface QuoteJobDao {
     @Query("SELECT * FROM quote_jobs ORDER BY createdAtEpochMs DESC")
     fun observeAll(): Flow<List<QuoteJobEntity>>
+
+    @Query("SELECT * FROM quote_jobs ORDER BY createdAtEpochMs DESC")
+    suspend fun getAll(): List<QuoteJobEntity>
 
     @Query(
         "SELECT * FROM quote_jobs WHERE customerName LIKE '%' || :query || '%' " +

@@ -1,8 +1,14 @@
 package com.printcostpro.feature.paywall
 
 import android.app.Activity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -143,116 +149,101 @@ fun PaywallScreen(
     onRestore: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val palette = com.printcostpro.core.designsystem.theme.pressQuotePalette()
+    val yearlyOffer = state.offers.firstOrNull { it.productId == BillingProducts.PRO_YEARLY }
+    val monthlyOffer = state.offers.firstOrNull { it.productId == BillingProducts.PRO_MONTHLY }
+    val debugDemo = BuildConfig.DEBUG
+    val yearlyPrice = yearlyOffer?.takeIf { it.productDetails != null }?.priceLabel
+        ?: if (debugDemo) "$49.99" else "Price unavailable"
+    val monthlyPrice = monthlyOffer?.takeIf { it.productDetails != null }?.priceLabel
+        ?: if (debugDemo) "$5.99" else "Price unavailable"
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF111413))
-            .pressQuoteStatusBarsPadding()
+            .background(palette.bg)
             .pressQuoteNavigationBarsPadding()
-            .pageEnter()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .pageEnter(),
     ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                PressQuoteBrandMark(size = 35.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "PRESSQUOTE",
-                    color = Color.White,
-                    fontFamily = BarlowCondensed,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 29.sp,
-                    maxLines = 1,
-                )
-            }
-            TextButton(onClick = onClose) { Text("Close", color = Color.White) }
-        }
-        Text(
-            reasonCopy(state.reason),
-            color = Color.White,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(13.dp))
-                .background(AcidLime)
-                .padding(16.dp),
+                .height(230.dp)
+                .background(Brush.linearGradient(listOf(Color(0xFF1130CA), Color(0xFF2851FC)))),
         ) {
-            Column {
+            com.printcostpro.core.designsystem.component.StudioRibbons(color = Color.White.copy(alpha = 0.35f))
+            Row(
+                Modifier.fillMaxWidth().pressQuoteStatusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PressQuoteBrandMark(size = 28.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("PressQuote", color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
+                    Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("PRO", modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(AcidLime).padding(horizontal = 8.dp, vertical = 3.dp), color = Color(0xFF101412), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
-                Text("Classic DTF tee   × 50", color = Color(0xFF111413))
-                Text("TOTAL   $583.50", color = Color(0xFF111413), style = MaterialTheme.typography.titleLarge)
+                Text("✕", color = Color.White, modifier = Modifier.clickable(onClick = onClose).padding(12.dp))
             }
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 28.dp, bottom = 18.dp)
+                    .fillMaxWidth(0.66f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
+                    .padding(14.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Inkline Studio", color = Color(0xFF101412), fontWeight = FontWeight.Bold)
+                    Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold)
+                }
+                Text("Classic DTF tee   50 × $11.67", color = Color(0xFF101412), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total", fontWeight = FontWeight.Bold, color = Color(0xFF101412))
+                    Text("$583.50", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                }
+            }
+            Image(
+                painter = painterResource(com.printcostpro.core.designsystem.R.drawable.artwork_5),
+                contentDescription = "Crown",
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(110.dp),
+            )
         }
-        Text("Put your name on every quote", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Put your name on every quote", color = palette.ink, style = MaterialTheme.typography.headlineMedium)
             listOf(
-                "Your logo, no app footer",
-                "Unlimited quotes and recipes",
-                "Batch costing for gang sheets",
-                "Local backup and CSV export",
+                "Your logo on PDFs, no app footer",
+                "Unlimited saved quotes and recipes",
+                "Batch pricing for gang sheets",
+                "Local backups and CSV exports",
             ).forEach { perk ->
-                Text("✓  $perk", color = Color(0xFFFAF9EF), style = MaterialTheme.typography.bodyLarge)
+                Text("▣  $perk", color = palette.ink, style = MaterialTheme.typography.bodyLarge)
+            }
+            PlanCard("Yearly", yearlyPrice, "$4.17 / month equivalent", state.yearlySelected, null) { onSelectYearly(true) }
+            PlanCard("Monthly", monthlyPrice, "Billed monthly", !state.yearlySelected, null) { onSelectYearly(false) }
+            val error = state.error
+            if (error != null) Text(error, color = palette.danger)
+            if (state.restoreEmpty) Text("No active plan found", color = palette.ink)
+            if (state.success || state.isPro) Text("Pro is ready", color = palette.gain)
+        }
+        Column(Modifier.padding(horizontal = 21.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            PrimaryAction(
+                if (state.yearlySelected) "Continue · $yearlyPrice / year  →" else "Continue · $monthlyPrice / month  →",
+                onContinue,
+                enabled = yearlyOffer?.productDetails != null || monthlyOffer?.productDetails != null || debugDemo,
+            )
+            if (debugDemo && yearlyOffer?.productDetails == null) {
+                Text("Demo only · No payment will be taken", color = palette.mut, modifier = Modifier.padding(top = 8.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.padding(top = 8.dp)) {
+                Text("Restore", color = palette.accent, modifier = Modifier.clickable(onClick = onRestore).padding(8.dp))
+                Text("Privacy & terms", color = palette.accent, modifier = Modifier.padding(8.dp))
             }
         }
-        PlanCard(
-            title = "Yearly",
-            price = "$49.99",
-            subtitle = "About $4.17 per month",
-            selected = state.yearlySelected,
-            badge = "Best value",
-            onClick = { onSelectYearly(true) },
-        )
-        PlanCard(
-            title = "Monthly",
-            price = "$5.99",
-            subtitle = "Sample monthly price",
-            selected = !state.yearlySelected,
-            badge = null,
-            onClick = { onSelectYearly(false) },
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onRestore) { Text("Restore", color = Color(0xFF9DB7FF)) }
-            Text("Privacy & terms", color = Color(0xFFC3C7BD), modifier = Modifier.padding(12.dp))
-        }
-        PrimaryAction(
-            if (state.yearlySelected) "Continue · $49.99 / year →" else "Continue · $5.99 / month →",
-            onContinue,
-        )
-        Text(
-            "Manage renewal in Google Play.",
-            color = Color(0xFFC3C7BD),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        val error = state.error
-        if (error != null) Text(error, color = Color(0xFFFF95AC))
-        if (state.restoreEmpty) {
-            Text("No active plan found", color = Color.White)
-            Text("Explore Pro without losing your saved work.", color = Color(0xFFC3C7BD))
-        }
-        if (state.success || state.isPro) {
-            Text("Pro is ready", color = AcidLime, style = MaterialTheme.typography.headlineMedium)
-            Text("Unlimited saves and branded quotes", color = Color.White)
-        }
-        if (state.reason == "manage") {
-            Text("Manage Pro access", color = Color.White)
-            Text("Free limits apply to new saves.", color = Color(0xFFC3C7BD))
-        }
-        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -269,12 +260,13 @@ private fun PlanCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(13.dp))
-            .background(if (selected) Color(0xFF20365A) else Color(0xFF1C211F))
+            .background(if (selected) Color(0xFFE3EAFF) else Color.White)
+            .border(1.dp, if (selected) Color(0xFF193FEB) else Color(0xFFD8DBD2), RoundedCornerShape(15.dp))
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(title, color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
             if (badge != null) {
                 Text(
                     badge,
@@ -286,9 +278,9 @@ private fun PlanCard(
                 )
             }
         }
-        Text(price, color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
-        Text(subtitle, color = Color(0xFFC3C7BD))
-        TextButton(onClick = onClick) { Text(if (selected) "Selected" else "Choose", color = AcidLime) }
+        Text(price, color = Color(0xFF111413), fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
+        Text(subtitle, color = Color(0xFF595D58))
+        Text(if (selected) "Selected" else "Choose", color = Color(0xFF193FEB), modifier = Modifier.padding(top = 4.dp))
     }
 }
 

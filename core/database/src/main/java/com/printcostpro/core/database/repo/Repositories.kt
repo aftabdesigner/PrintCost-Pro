@@ -28,6 +28,8 @@ class RecipeRepository @Inject constructor(
 
     suspend fun get(id: Long): CostRecipe? = withContext(io) { dao.getById(id)?.toDomain() }
 
+    suspend fun all(): List<CostRecipe> = withContext(io) { dao.getAll().map { it.toDomain() } }
+
     suspend fun save(recipe: CostRecipe): Long = withContext(io) { dao.upsert(recipe.toEntity()) }
 
     suspend fun delete(id: Long) = withContext(io) { dao.delete(id) }
@@ -47,6 +49,8 @@ class QuoteRepository @Inject constructor(
     }
 
     suspend fun get(id: Long): QuoteJob? = withContext(io) { dao.getById(id)?.toDomain() }
+
+    suspend fun all(): List<QuoteJob> = withContext(io) { dao.getAll().map { it.toDomain() } }
 
     suspend fun count(): Int = withContext(io) { dao.count() }
 

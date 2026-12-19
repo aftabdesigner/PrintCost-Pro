@@ -213,19 +213,40 @@ class QuoteEditorViewModel @Inject constructor(
     }
 
     fun preview() {
-        val error = validate()
-        if (error != null) {
-            _uiState.update { it.copy(error = error) }
-            return
+        viewModelScope.launch {
+            val error = validate() ?: quoteNumberConflict()
+            if (error != null) {
+                _uiState.update { it.copy(error = error) }
+                return@launch
+            }
+            val state = _uiState.value
+            val amounts = state.amounts()
+            val below = com.printcostpro.core.common.quote.QuoteValidation.belowCostWarning(
+                discountAmount = amounts.discount,
+                discountedSubtotal = amounts.base,
+                totalCost = state.totalCost,
+            )
+            if (below && !state.previewAnyway) {
+                _uiState.update { it.copy(showBelowCost = true, error = null) }
+                return@launch
+            }
+            _uiState.update { it.copy(showPreview = true, showBelowCost = false, error = null) }
         }
-        _uiState.update { it.copy(showPreview = true, error = null) }
+    }
+
+    fun previewAnyway() {
+        _uiState.update { it.copy(previewAnyway = true, showBelowCost = false, showPreview = true) }
+    }
+
+    fun editDiscount() {
+        _uiState.update { it.copy(showBelowCost = false, previewAnyway = false) }
     }
 
     fun exportPdf(save: Boolean = true, share: Boolean = true) {
         viewModelScope.launch {
             analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_CLICK)
             val state = _uiState.value
-            val error = validate()
+            val error = validate() ?: quoteNumberConflict()
             if (error != null) {
                 _uiState.update { it.copy(error = error) }
                 return@launch
@@ -302,12 +323,25 @@ class QuoteEditorViewModel @Inject constructor(
 
     private fun validate(): String? {
         val state = _uiState.value
+        com.printcostpro.core.common.quote.QuoteValidation.customerNameError(state.customerName)?.let { return it }
         val amounts = state.amounts()
         return QuoteMath.validate(
             taxPercent = state.taxPercent.toDoubleOrNull() ?: -1.0,
             discount = state.discount.toDoubleOrNull() ?: -1.0,
             discountIsPercent = state.discountIsPercent,
             base = amounts.base,
+        )
+    }
+
+    suspend fun quoteNumberConflict(): String? {
+        val state = _uiState.value
+        val existing = quoteRepository.all()
+            .filter { it.id != state.quoteId }
+            .map { it.quoteNumber }
+        return com.printcostpro.core.common.quote.QuoteValidation.quoteNumberError(
+            state.quoteNumber,
+            existing,
+            currentNumber = if (state.quoteId > 0L) state.quoteNumber else null,
         )
     }
 }

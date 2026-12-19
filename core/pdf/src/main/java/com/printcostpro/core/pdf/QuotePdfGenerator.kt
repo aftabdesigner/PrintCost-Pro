@@ -6,13 +6,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import androidx.core.content.ContextCompat
 import android.net.Uri
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.printcostpro.core.pdf.R
 import com.printcostpro.core.common.di.IoDispatcher
 import com.printcostpro.core.common.model.QuoteJob
 import com.printcostpro.core.common.model.ShopProfile
+import com.printcostpro.core.common.quote.CustomerPdfLayout
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -38,129 +38,128 @@ class QuotePdfGenerator @Inject constructor(
 ) {
     suspend fun generate(request: PdfQuoteRequest): Result<Uri> = withContext(io) {
         try {
+            val content = CustomerPdfLayout.content(
+                job = request.job,
+                shop = request.shop,
+                currencySymbol = request.currencySymbol,
+                isPro = request.isPro,
+                paper = request.paper,
+            )
+            val leaks = CustomerPdfLayout.privateLeaks(content, request.job)
+            if (leaks.isNotEmpty()) {
+                return@withContext Result.failure(IllegalStateException("Customer PDF leaked private fields."))
+            }
             val document = PdfDocument()
-            val letter = request.paper.equals("Letter", ignoreCase = true)
-            val pageInfo = PdfDocument.PageInfo.Builder(if (letter) 612 else 595, if (letter) 792 else 842, 1).create()
+            val pageInfo = PdfDocument.PageInfo.Builder(content.page.width, content.page.height, 1).create()
             val page = document.startPage(pageInfo)
             val canvas = page.canvas
             val titlePaint = Paint().apply {
                 textSize = 20f
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 isAntiAlias = true
+                color = 0xFF111413.toInt()
             }
             val bodyPaint = Paint().apply {
                 textSize = 12f
                 isAntiAlias = true
+                color = 0xFF111413.toInt()
             }
             val mutedPaint = Paint().apply {
                 textSize = 10f
                 color = 0xFF555555.toInt()
                 isAntiAlias = true
             }
+            val accentPaint = Paint(titlePaint).apply {
+                color = 0xFF193FEB.toInt()
+                textSize = 16f
+            }
 
             var y = 48f
-            val branded = request.isPro
-            val headerName = if (branded) request.shop.shopName.ifBlank { "PressQuote" } else "PressQuote"
             drawBrandMark(canvas, 40f, 28f, 28f)
-            canvas.drawText(headerName, 76f, y, titlePaint)
-            y += 22f
-            if (branded) {
-                listOf(
-                    request.shop.contactName,
-                    request.shop.phone,
-                    request.shop.email,
-                    request.shop.address,
-                ).filter { it.isNotBlank() }.forEach { line ->
-                    canvas.drawText(line, 40f, y, bodyPaint)
-                    y += 16f
-                }
-                val logo = bitmapDecodeHelper.decodeSampled(context, request.shop.logoUri, 96, 96)
-                if (logo != null) {
-                    canvas.drawBitmap(logo, 460f, 36f, null)
-                    logo.recycle()
-                }
-            } else {
-                canvas.drawText("Upgrade to Pro for custom shop branding on this quote.", 40f, y, mutedPaint)
+            canvas.drawText(content.shopName, 76f, y, titlePaint)
+            canvas.drawText("QUOTE", content.page.width - 120f, y, accentPaint)
+            y += 18f
+            canvas.drawText(content.quoteNumber, content.page.width - 160f, y, mutedPaint)
+            y += 14f
+            canvas.drawText(content.dateLabel, content.page.width - 160f, y, mutedPaint)
+            y += 14f
+            canvas.drawText(content.validUntilLabel, content.page.width - 180f, y, mutedPaint)
+            y = 78f
+            content.shopLines.forEach { line ->
+                canvas.drawText(line, 40f, y, bodyPaint)
                 y += 16f
             }
 
             y += 12f
-            canvas.drawText("Customer: ${request.job.customerName.ifBlank { "Walk-in" }}", 40f, y, bodyPaint)
+            canvas.drawText("Bill to  ${content.customerName}", 40f, y, bodyPaint)
             y += 16f
-            if (request.job.customerContact.isNotBlank()) {
-                canvas.drawText("Contact: ${request.job.customerContact}", 40f, y, bodyPaint)
+            if (content.customerContact.isNotBlank()) {
+                canvas.drawText(content.customerContact, 40f, y, bodyPaint)
                 y += 16f
             }
-            canvas.drawText("Method: ${request.job.mode.name.replace('_', ' ')}", 40f, y, bodyPaint)
-            y += 16f
-            canvas.drawText("Quantity: ${request.job.quantity}", 40f, y, bodyPaint)
+            canvas.drawText(content.methodLabel, 40f, y, bodyPaint)
             y += 24f
 
-            canvas.drawText("QUOTE", 40f, y, titlePaint.apply { textSize = 14f })
-            y += 20f
-            val symbol = request.currencySymbol.ifBlank { "$" }
-            val unitPrice = if (request.job.quantity > 0) request.job.suggestedPrice / request.job.quantity else request.job.suggestedPrice
-            canvas.drawText("Description", 40f, y, bodyPaint)
-            canvas.drawText("Qty", 300f, y, bodyPaint)
-            canvas.drawText("Amount", 400f, y, bodyPaint)
+            val unitX = 300f
+            val qtyX = 380f
+            val amountX = 470f
+            canvas.drawText("Description", 40f, y, mutedPaint)
+            canvas.drawText("Unit price", unitX, y, mutedPaint)
+            canvas.drawText("Qty", qtyX, y, mutedPaint)
+            canvas.drawText("Amount", amountX, y, mutedPaint)
             y += 16f
-            canvas.drawText(request.job.mode.name.replace('_', ' '), 40f, y, bodyPaint)
-            canvas.drawText(request.job.quantity.toString(), 300f, y, bodyPaint)
-            canvas.drawText(money(request.job.suggestedPrice, symbol), 400f, y, bodyPaint)
-            y += 16f
-            canvas.drawText("Unit price ${money(unitPrice, symbol)}", 40f, y, mutedPaint)
-            y += 16f
+            canvas.drawText(content.description.take(28), 40f, y, bodyPaint)
+            canvas.drawText(content.money(content.unitPrice), unitX, y, bodyPaint)
+            canvas.drawText(content.quantity.toString(), qtyX, y, bodyPaint)
+            canvas.drawText(content.money(content.amount), amountX, y, bodyPaint)
+            y += 24f
 
-            val amounts = com.printcostpro.core.common.quote.QuoteMath.amounts(
-                subtotal = request.job.suggestedPrice,
-                taxPercent = request.job.taxPercent,
-                discount = request.job.discount,
-                discountIsPercent = request.job.discountIsPercent,
-            )
-            y += 8f
             canvas.drawText("Subtotal", 40f, y, bodyPaint)
-            canvas.drawText(money(amounts.subtotal, symbol), 400f, y, bodyPaint)
+            canvas.drawText(content.money(content.subtotal), amountX, y, bodyPaint)
             y += 16f
-            if (amounts.discount > 0.0) {
+            if (content.discount > 0.0) {
                 canvas.drawText("Discount", 40f, y, bodyPaint)
-                canvas.drawText(money(amounts.discount, symbol), 400f, y, bodyPaint)
+                canvas.drawText(content.money(content.discount), amountX, y, bodyPaint)
                 y += 16f
             }
-            canvas.drawText("Tax (${"%.2f".format(request.job.taxPercent)}%)", 40f, y, bodyPaint)
-            canvas.drawText(money(amounts.tax, symbol), 400f, y, bodyPaint)
+            canvas.drawText("Tax (${"%.2f".format(content.taxPercent)}%)", 40f, y, bodyPaint)
+            canvas.drawText(content.money(content.tax), amountX, y, bodyPaint)
             y += 20f
-            canvas.drawText("Amount due", 40f, y, titlePaint.apply { textSize = 14f })
-            canvas.drawText(money(amounts.total, symbol), 400f, y, titlePaint)
+            canvas.drawText("Total", 40f, y, titlePaint.apply { textSize = 14f })
+            canvas.drawText(content.money(content.total), amountX, y, titlePaint)
             y += 28f
 
+            if (request.isPro) {
+                val logo = bitmapDecodeHelper.decodeSampled(context, request.shop.logoUri, 96, 96)
+                if (logo != null) {
+                    canvas.drawBitmap(logo, (content.page.width - 136).toFloat(), 36f, null)
+                    logo.recycle()
+                }
+            }
+
             val photo = bitmapDecodeHelper.decodeSampled(context, request.job.photoUri, 220, 220)
-            if (photo != null) {
+            if (photo != null && y + photo.height < content.page.contentBottom) {
                 canvas.drawText("Design preview", 40f, y, bodyPaint)
                 y += 8f
                 canvas.drawBitmap(photo, 40f, y, null)
                 y += photo.height + 16f
                 photo.recycle()
+            } else {
+                photo?.recycle()
             }
 
             if (request.job.notes.isNotBlank()) {
                 canvas.drawText("Notes", 40f, y, titlePaint.apply { textSize = 14f })
                 y += 18f
                 wrap(request.job.notes, 80).forEach { line ->
-                    canvas.drawText(line, 40f, y, bodyPaint)
-                    y += 14f
+                    if (y < content.page.contentBottom) {
+                        canvas.drawText(line, 40f, y, bodyPaint)
+                        y += 14f
+                    }
                 }
             }
 
-            if (!branded) {
-                canvas.drawText(
-                    "Created with PressQuote",
-                    40f,
-                    800f,
-                    mutedPaint,
-                )
-            } else if (request.shop.notes.isNotBlank()) {
-                canvas.drawText(request.shop.notes.take(90), 40f, 800f, mutedPaint)
-            }
+            canvas.drawText(content.footer.take(90), 40f, content.page.footerY, mutedPaint)
 
             document.finishPage(page)
             val dir = File(context.cacheDir, "quotes").apply { mkdirs() }
@@ -193,10 +192,6 @@ class QuotePdfGenerator @Inject constructor(
         drawable.draw(markCanvas)
         canvas.drawBitmap(bitmap, x, y, null)
         bitmap.recycle()
-    }
-
-    private fun money(amount: Double, symbol: String): String {
-        return "$symbol${"%.2f".format(amount)}"
     }
 
     private fun wrap(text: String, width: Int): List<String> {

@@ -57,3 +57,9 @@ data object LanguageRoute
 
 @Serializable
 data class PaywallRoute(val reason: String = "general")
+
+@Serializable
+data object DebugLauncherRoute
+
+@Serializable
+data class DebugStateRoute(val id: Int, val dark: Boolean = false)

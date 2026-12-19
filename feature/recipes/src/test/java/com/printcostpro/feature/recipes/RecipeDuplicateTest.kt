@@ -20,4 +20,15 @@ class RecipeDuplicateTest {
         assertThat(copy.name).isEqualTo("Left chest polo copy")
         assertThat(copy.payloadJson).isEqualTo(original.payloadJson)
     }
+
+    @Test
+    fun names_areUniquePerMethodIgnoringCaseAndTrim() {
+        val existing = listOf("Left chest polo")
+        assertThat(
+            com.printcostpro.core.common.quote.NameUniqueness.isDuplicate(" left Chest Polo ", existing),
+        ).isTrue()
+        assertThat(
+            com.printcostpro.core.common.quote.NameUniqueness.isDuplicate("Right chest polo", existing),
+        ).isFalse()
+    }
 }

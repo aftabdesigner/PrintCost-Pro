@@ -6,6 +6,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import com.printcostpro.core.designsystem.theme.AcidLime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -242,6 +246,8 @@ fun QuoteEditorRoute(
             contentPadding = padding,
             onUpdate = viewModel::update,
             onPreview = viewModel::preview,
+            onPreviewAnyway = viewModel::previewAnyway,
+            onEditDiscount = viewModel::editDiscount,
             onExport = { viewModel.exportPdf(true) },
             onDownload = { viewModel.exportPdf(save = true, share = false) },
             onExportWithoutSaving = { viewModel.exportPdf(false) },
@@ -256,6 +262,8 @@ fun QuoteEditorScreen(
     contentPadding: PaddingValues,
     onUpdate: ((QuoteEditorUiState) -> QuoteEditorUiState) -> Unit,
     onPreview: () -> Unit,
+    onPreviewAnyway: () -> Unit = {},
+    onEditDiscount: () -> Unit = {},
     onExport: () -> Unit,
     onDownload: () -> Unit = {},
     onExportWithoutSaving: () -> Unit,
@@ -283,8 +291,31 @@ fun QuoteEditorScreen(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(if (state.showPreview) "Quote preview" else "Create quote", style = MaterialTheme.typography.headlineMedium)
-        Text(state.quoteNumber.ifBlank { "Quote number" })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(if (state.showPreview) "Quote preview" else "Create quote", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                state.quoteNumber.ifBlank { "Quote number" },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.tone)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                color = palette.accent,
+            )
+        }
+        if (!state.showPreview) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF15201B)).padding(16.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(state.title.ifBlank { "Classic DTF tee" }, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    Text("Edit", color = AcidLime)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${state.quantity} × ${CurrencyFormatter.format(if (state.quantity > 0) state.suggestedPrice / state.quantity else state.suggestedPrice, state.currencySymbol)}", color = Color.White)
+                    Text(CurrencyFormatter.format(state.suggestedPrice, state.currencySymbol), color = Color.White, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
         if (!state.showPreview) {
             Text("Customer & item", style = MaterialTheme.typography.titleMedium)
             TextFieldLine("Name", state.customerName, { v -> onUpdate { it.copy(customerName = v) } })
@@ -331,20 +362,21 @@ fun QuoteEditorScreen(
                     .fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(if (state.isPro) "Your shop" else "PressQuote", style = MaterialTheme.typography.titleLarge)
-                Text("QUOTE", style = MaterialTheme.typography.headlineMedium)
-                Text("Bill to  ${state.customerName.ifBlank { "Valued Customer" }}")
-                Text("${state.title.ifBlank { state.mode.name.replace('_', ' ') }}  × ${state.quantity}")
+                Text("QUOTE", style = MaterialTheme.typography.headlineMedium, color = palette.accent)
+                Text(state.quoteNumber, color = palette.mut)
+                Text("Bill to  ${state.customerName.ifBlank { "Customer" }}")
+                Text("${state.title.ifBlank { state.mode.name.replace('_', ' ') }}")
+                Text("Qty ${state.quantity}   Unit price ${CurrencyFormatter.format(if (state.quantity > 0) state.suggestedPrice / state.quantity else 0.0, state.currencySymbol)}   Amount ${CurrencyFormatter.format(amounts.subtotal, state.currencySymbol)}")
                 Text("Subtotal  ${CurrencyFormatter.format(amounts.subtotal, state.currencySymbol)}")
                 if (amounts.discount > 0) Text("Discount  ${CurrencyFormatter.format(amounts.discount, state.currencySymbol)}")
                 Text("Tax  ${CurrencyFormatter.format(amounts.tax, state.currencySymbol)}")
-                Text("TOTAL  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge)
+                Text("TOTAL  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge, color = palette.accent)
                 val photo = state.photoUri
                 if (photo != null) {
                     AsyncImage(model = photo, contentDescription = "Design proof", modifier = Modifier.fillMaxWidth())
                 }
                 Text("Tap to enlarge. Costs and profit stay private.")
-                if (!state.isPro) Text("Created with PressQuote")
+                Text("Thank you for your business.")
                 OutlinedButton(onClick = { onUpdate { it.copy(showZoom = !state.showZoom) } }) {
                     Text(if (state.showZoom) "Close document detail" else "Document detail")
                 }
@@ -352,16 +384,28 @@ fun QuoteEditorScreen(
         }
         val error = state.error
         if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
-        Text("Quote total  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}")
+        Text("Quote total  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge)
+        Text("Private · Gross profit ${CurrencyFormatter.format(state.suggestedPrice - state.totalCost, state.currencySymbol)}", color = palette.mut)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = {
                     if (state.showPreview) onUpdate { it.copy(showPreview = false) } else onPreview()
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text(if (state.showPreview) "Edit" else "Preview") }
+            ) { Text(if (state.showPreview) "Edit" else "Preview quote") }
             Box(Modifier.weight(1.4f)) {
                 PrimaryAction(if (state.isExporting) "Creating PDF…" else "Save & share PDF", onExport, enabled = !state.isExporting)
+            }
+        }
+        if (state.showBelowCost) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.paper).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("This quote is below cost", style = MaterialTheme.typography.headlineMedium)
+                Text("The discount makes this job unprofitable. Check your price before sending it.")
+                PrimaryAction("Preview anyway", onPreviewAnyway)
+                OutlinedButton(onClick = onEditDiscount, modifier = Modifier.fillMaxWidth()) { Text("Edit discount") }
             }
         }
         OutlinedButton(onClick = onDownload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

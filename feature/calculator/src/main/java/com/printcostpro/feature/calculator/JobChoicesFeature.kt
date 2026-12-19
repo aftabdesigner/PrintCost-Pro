@@ -131,10 +131,13 @@ fun JobChoicesRoute(
     onLanguage: () -> Unit,
     onTour: () -> Unit,
     onCurrency: () -> Unit,
+    onPro: () -> Unit = {},
+    onTemplate: (String) -> Unit = {},
+    onDebugLauncher: () -> Unit = {},
     viewModel: JobChoicesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    JobChoicesScreen(
+    JobHomeScreen(
         state = state,
         onCustomJob = { viewModel.request("custom", onCustomJob) },
         onTemplates = { viewModel.request("templates", onTemplates) },
@@ -143,6 +146,9 @@ fun JobChoicesRoute(
         onLanguage = onLanguage,
         onTour = onTour,
         onCurrency = onCurrency,
+        onPro = onPro,
+        onTemplate = onTemplate,
+        onDebugLauncher = onDebugLauncher,
         onCancelReplace = viewModel::cancelReplace,
         onConfirmReplace = {
             viewModel.confirmReplace { action ->
@@ -158,7 +164,7 @@ fun JobChoicesRoute(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JobChoicesScreen(
+fun JobHomeScreen(
     state: JobChoicesUiState,
     onCustomJob: () -> Unit,
     onTemplates: () -> Unit,
@@ -169,8 +175,18 @@ fun JobChoicesScreen(
     onCurrency: () -> Unit,
     onCancelReplace: () -> Unit,
     onConfirmReplace: () -> Unit,
+    onPro: () -> Unit = {},
+    onTemplate: (String) -> Unit = {},
+    onDebugLauncher: () -> Unit = {},
 ) {
     val palette = pressQuotePalette()
+    val templates = listOf(
+        Triple("Classic DTF tee", "DTF / DTG", "DTF_DTG") to R.drawable.artwork_0,
+        Triple("Logo polo", "Embroidery", "EMBROIDERY") to R.drawable.artwork_1,
+        Triple("11 oz ceramic mug", "Sublimation", "SUBLIMATION") to R.drawable.artwork_2,
+        Triple("Two-color hoodie", "Screen printing", "SCREEN_PRINT") to R.drawable.artwork_3,
+        Triple("DTF transfer sheet", "Gang sheet", "GANG_SHEET") to R.drawable.artwork_4,
+    )
     Column(
         Modifier
             .fillMaxSize()
@@ -178,55 +194,115 @@ fun JobChoicesScreen(
             .pressQuoteStatusBarsPadding()
             .pageEnter()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 19.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            PressQuoteBrandMark(size = 35.dp)
+            PressQuoteBrandMark(size = 34.dp)
             Spacer(Modifier.size(8.dp))
             Text(
                 "PRESSQUOTE",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(
+                        enabled = com.printcostpro.feature.calculator.BuildConfig.DEBUG,
+                        onClick = onDebugLauncher,
+                    ),
                 fontFamily = BarlowCondensed,
                 style = MaterialTheme.typography.headlineMedium,
                 maxLines = 1,
             )
-            CircleIcon(Icons.Outlined.Language, "Language", onLanguage)
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(25.dp))
+                    .background(Color(0xFFDBFF46))
+                    .clickable(onClick = onPro)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .heightIn(min = 36.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("♛  Pro", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
+            }
             Spacer(Modifier.size(8.dp))
-            CircleIcon(Icons.Outlined.HelpOutline, "Help", onTour)
+            CircleIcon(Icons.Outlined.Language, "Language", onLanguage)
         }
-        Text("Price a new job", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose how you want to start.", color = palette.mut)
-        Row(
+        Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFDDFF54), Color(0xFFCBEF34))))
-                .clickable(onClick = onCustomJob)
-                .padding(16.dp)
-                .heightIn(min = 112.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(196.dp)
+                .clip(RoundedCornerShape(23.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF214BFF), Color(0xFF132DC6)))),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("CUSTOM JOB", style = MaterialTheme.typography.labelLarge, color = Color(0xFF323932))
-                Text("Start from scratch", style = MaterialTheme.typography.headlineMedium, color = Color(0xFF111413))
-                Text("Use your own rates →", color = Color(0xFF111413))
-            }
             Image(
                 painter = painterResource(R.drawable.artwork_0),
-                contentDescription = "Custom job",
-                modifier = Modifier.size(88.dp),
+                contentDescription = "Printed tee",
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).size(150.dp),
                 contentScale = ContentScale.Fit,
             )
+            Column(Modifier.padding(20.dp)) {
+                Text("Price a\nprint job.", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
+                Text("Use your own costs\nand profit target.", color = Color(0xFFEAF0FF), modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Color(0xFFDBFF46))
+                        .clickable(onClick = onCustomJob)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("New job  →", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
-        ChoiceCard("Browse templates", "Review sample costs before use", onTemplates)
-        ChoiceCard("My recipes", "${state.recipeCount} saved · Edit a copy", onRecipes)
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            HomeChip("${state.currencyCode} · ${state.unitLabel}", Modifier.weight(1f), onCurrency)
+            HomeChip("My recipes (${state.recipeCount})", Modifier.weight(1f), onRecipes)
+        }
         val resume = state.resumeLabel
         if (resume != null) {
             ChoiceCard("Resume job", resume, onResume)
         }
-        Text("SHOP PREFERENCES", style = MaterialTheme.typography.labelLarge, color = palette.mut)
-        ChoiceCard("Currency & units", "Change before entering costs", onCurrency, trailing = "${state.currencyCode} · ${state.unitLabel} >")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Try a template", style = MaterialTheme.typography.headlineMedium)
+            Text("View all  ›", color = palette.accent, modifier = Modifier.clickable(onClick = onTemplates).padding(8.dp))
+        }
+        Text("Sample rates · Review before quoting", color = palette.mut, style = MaterialTheme.typography.bodyMedium)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(19.dp))
+                .background(palette.paper)
+                .border(1.dp, palette.line, RoundedCornerShape(19.dp))
+                .padding(horizontal = 12.dp),
+        ) {
+            templates.forEachIndexed { index, (meta, art) ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onTemplate(meta.third) }
+                        .padding(vertical = 10.dp)
+                        .heightIn(min = 64.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)).background(palette.soft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(painterResource(art), contentDescription = meta.first, modifier = Modifier.size(50.dp), contentScale = ContentScale.Fit)
+                    }
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(meta.first, style = MaterialTheme.typography.titleMedium)
+                        Text(meta.second, color = palette.mut)
+                    }
+                    Text("›", color = palette.mut, style = MaterialTheme.typography.titleLarge)
+                }
+                if (index < templates.lastIndex) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+                }
+            }
+        }
         Spacer(Modifier.height(8.dp))
     }
     if (state.pendingAction != null) {
@@ -250,6 +326,23 @@ fun JobChoicesScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun HomeChip(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val palette = pressQuotePalette()
+    Box(
+        modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(palette.paper)
+            .border(1.dp, palette.line, RoundedCornerShape(15.dp))
+            .clickable(onClick = onClick)
+            .heightIn(min = 53.dp)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = palette.ink)
     }
 }
 
