@@ -1,11 +1,15 @@
 package com.printcostpro.core.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import androidx.core.content.ContextCompat
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.printcostpro.core.pdf.R
 import com.printcostpro.core.common.di.IoDispatcher
 import com.printcostpro.core.common.model.QuoteJob
 import com.printcostpro.core.common.model.ShopProfile
@@ -57,7 +61,8 @@ class QuotePdfGenerator @Inject constructor(
             var y = 48f
             val branded = request.isPro
             val headerName = if (branded) request.shop.shopName.ifBlank { "PressQuote" } else "PressQuote"
-            canvas.drawText(headerName, 40f, y, titlePaint)
+            drawBrandMark(canvas, 40f, 28f, 28f)
+            canvas.drawText(headerName, 76f, y, titlePaint)
             y += 22f
             if (branded) {
                 listOf(
@@ -157,8 +162,25 @@ class QuotePdfGenerator @Inject constructor(
             )
             Result.success(uri)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Result.failure(e)
         }
+    }
+
+    private fun drawBrandMark(canvas: Canvas, x: Float, y: Float, size: Float) {
+        val drawable = ContextCompat.getDrawable(context, R.drawable.pressquote_foreground) ?: return
+        val px = size.toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val markCanvas = Canvas(bitmap)
+        val background = Paint().apply {
+            color = 0xFF193FEB.toInt()
+            isAntiAlias = true
+        }
+        markCanvas.drawRoundRect(0f, 0f, size, size, 6f, 6f, background)
+        drawable.setBounds(0, 0, px, px)
+        drawable.draw(markCanvas)
+        canvas.drawBitmap(bitmap, x, y, null)
+        bitmap.recycle()
     }
 
     private fun money(amount: Double, symbol: String): String {

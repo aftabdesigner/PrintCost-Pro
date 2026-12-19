@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +40,7 @@ import com.printcostpro.core.billing.BillingProducts
 import com.printcostpro.core.billing.BillingService
 import com.printcostpro.core.billing.EntitlementRepository
 import com.printcostpro.core.billing.ProOffer
+import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
@@ -144,7 +148,18 @@ fun PaywallScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PressQuoteBrandMark(size = 35.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "PRESSQUOTE",
+                    color = Color.White,
+                    fontFamily = BarlowCondensed,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 29.sp,
+                    maxLines = 1,
+                )
+            }
         Text(reasonCopy(state.reason), color = Color.White, style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onClose) { Text("Close", color = Color.White) }
         }
@@ -156,7 +171,11 @@ fun PaywallScreen(
                 .padding(16.dp),
         ) {
             Column {
-                Text("Inkline Studio", color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PressQuoteBrandMark(size = 28.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("PressQuote", color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
+                }
                 Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
                 Text("Classic DTF tee   × 50", color = Color(0xFF111413))
                 Text("TOTAL   $583.50", color = Color(0xFF111413), style = MaterialTheme.typography.titleLarge)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -63,6 +65,7 @@ import com.printcostpro.core.common.model.PricingMode
 import com.printcostpro.core.common.model.PrintMode
 import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.NumericField
+import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
@@ -139,17 +142,25 @@ fun CalculatorScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(painterResource(R.drawable.printcost_foreground), contentDescription = null, modifier = Modifier.size(28.dp))
+            PressQuoteBrandMark(size = 35.dp)
             Spacer(Modifier.width(8.dp))
-            Text("PRESSQUOTE", fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
+            Text(
+                "PRESSQUOTE",
+                modifier = Modifier.weight(1f),
+                fontFamily = BarlowCondensed,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = 29.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
             Text(
                 "${state.currencyCode} · $unitLabel",
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(palette.paper)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
             )
             IconButton(onClick = onReset) { Icon(Icons.Outlined.Refresh, contentDescription = "Reset") }
             IconButton(onClick = { onUpdate { it.copy(showGuide = true) } }) {
@@ -167,7 +178,8 @@ fun CalculatorScreen(
                         .clip(RoundedCornerShape(13.dp))
                         .background(if (selected) palette.tone else Color.Transparent)
                         .clickable { onMode(mode) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                        .heightIn(min = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(modeLabel(mode), color = if (selected) palette.accent else palette.mut, style = MaterialTheme.typography.labelLarge)
@@ -224,7 +236,7 @@ fun CalculatorScreen(
                     Text("Order quantity", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(palette.soft)
                             .clickable { onStep(-1) },
@@ -240,7 +252,7 @@ fun CalculatorScreen(
                     )
                     Box(
                         Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(CobaltBrush)
                             .clickable { onStep(1) },

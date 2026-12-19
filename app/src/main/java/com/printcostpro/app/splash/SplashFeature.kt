@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +49,7 @@ import com.printcostpro.core.common.model.UnitSystem
 import com.printcostpro.core.designsystem.component.TextFieldLine
 import com.printcostpro.core.database.prefs.AppPreferences
 import com.printcostpro.core.designsystem.R
+import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
@@ -210,14 +214,22 @@ fun SplashScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(
-            painter = painterResource(R.drawable.printcost_foreground),
-            contentDescription = "PressQuote",
-            modifier = Modifier.size(120.dp),
-        )
+        PressQuoteBrandMark(size = 120.dp)
         Spacer(Modifier.height(16.dp))
-        Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
-        Text("Cost it. Quote it. Print it.", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            "PRESSQUOTE",
+            color = Color.White,
+            fontFamily = BarlowCondensed,
+            fontWeight = FontWeight.Bold,
+            fontSize = 58.sp,
+            maxLines = 1,
+        )
+        Text(
+            "Cost it. Quote it. Print it.",
+            color = Color.White,
+            fontSize = 18.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -258,7 +270,8 @@ fun LanguageScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(13.dp))
                         .background(if (selected) palette.tone else palette.paper)
-                        .padding(12.dp),
+                        .padding(12.dp)
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(locale.flag, style = MaterialTheme.typography.headlineMedium)
