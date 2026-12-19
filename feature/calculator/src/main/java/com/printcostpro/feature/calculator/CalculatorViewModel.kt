@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,9 +56,24 @@ class CalculatorViewModel @Inject constructor(
         analytics.logEvent(AnalyticsEvents.CALC_START)
         viewModelScope.launch {
             combine(preferences.currency, preferences.unitSystem, entitlements.isPro) { currency, units, pro ->
-                Triple(currency.symbol, units == UnitSystem.CENTIMETERS, pro)
-            }.collect { (symbol, cm, pro) ->
-                _uiState.update { it.copy(currencySymbol = symbol, useCentimeters = cm, isPro = pro) }
+                Triple(currency, units == UnitSystem.CENTIMETERS, pro)
+            }.collect { (currency, cm, pro) ->
+                _uiState.update {
+                    it.copy(
+                        currencyCode = currency.code,
+                        currencySymbol = currency.symbol,
+                        useCentimeters = cm,
+                        isPro = pro,
+                    )
+                }
+                recalculate()
+            }
+        }
+        viewModelScope.launch {
+            val preferred = preferences.preferredMode.first()
+            val mode = PrintMode.entries.firstOrNull { it.name == preferred } ?: PrintMode.DTF_DTG
+            if ((savedStateHandle.get<Long>("recipeId") ?: -1L) <= 0L) {
+                _uiState.update { starterState(mode, it) }
                 recalculate()
             }
         }
@@ -70,8 +86,18 @@ class CalculatorViewModel @Inject constructor(
     }
 
     fun onMode(mode: PrintMode) {
-        _uiState.update { it.copy(mode = mode, message = null) }
+        _uiState.update { starterState(mode, it).copy(showCosts = false, showPricing = false, showRecipes = false) }
         recalculate()
+    }
+
+    fun resetStarter() {
+        _uiState.update { starterState(it.mode, it) }
+        recalculate()
+    }
+
+    fun stepQuantity(delta: Int) {
+        val next = ((_uiState.value.quantity.toIntOrNull() ?: 1) + delta).coerceAtLeast(1)
+        update { it.copy(quantity = next.toString()) }
     }
 
     fun update(transform: (CalculatorUiState) -> CalculatorUiState) {
@@ -217,14 +243,14 @@ class CalculatorViewModel @Inject constructor(
                         pricingPercent = pricing,
                     ),
                 )
-                _uiState.update { it.copy(gangExtra = gang.breakdown.extraValue, result = gang.breakdown) }
+                _uiState.update { it.copy(gangExtra = gang.breakdown.extraValue, result = gang.breakdown, gang = gang) }
                 if (gang.breakdown.isValid) {
                     analytics.logEvent(AnalyticsEvents.CALC_COMPLETE, mapOf("mode" to state.mode.name))
                 }
                 return
             }
         }
-        _uiState.update { it.copy(result = result, gangExtra = null) }
+        _uiState.update { it.copy(result = result, gangExtra = null, gang = null) }
         if (result.isValid) {
             analytics.logEvent(AnalyticsEvents.CALC_COMPLETE, mapOf("mode" to state.mode.name))
         }

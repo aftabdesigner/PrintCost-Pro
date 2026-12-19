@@ -40,6 +40,14 @@ class AppPreferences @Inject constructor(
         prefs[FREE_JOB_COUNTER] ?: 0
     }
 
+    val firstRunComplete: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[FIRST_RUN_COMPLETE] == true
+    }
+
+    val preferredMode: Flow<String> = dataStore.data.map { prefs ->
+        prefs[PREFERRED_MODE] ?: "DTF_DTG"
+    }
+
     suspend fun setCurrency(code: String, symbol: String) = withContext(ioDispatcher) {
         dataStore.edit { prefs ->
             prefs[CURRENCY_CODE] = code.ifBlank { "USD" }
@@ -65,11 +73,25 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun setFirstRunComplete(complete: Boolean) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[FIRST_RUN_COMPLETE] = complete
+        }
+    }
+
+    suspend fun setPreferredMode(mode: String) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[PREFERRED_MODE] = mode
+        }
+    }
+
     private companion object {
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
         val USE_CENTIMETERS = booleanPreferencesKey("use_centimeters")
         val PRO_ENTITLED = booleanPreferencesKey("pro_entitled")
         val FREE_JOB_COUNTER = intPreferencesKey("free_job_counter")
+        val FIRST_RUN_COMPLETE = booleanPreferencesKey("first_run_complete")
+        val PREFERRED_MODE = stringPreferencesKey("preferred_mode")
     }
 }

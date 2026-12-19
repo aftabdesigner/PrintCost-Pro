@@ -1,5 +1,6 @@
 package com.printcostpro.core.designsystem.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,8 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -18,9 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.printcostpro.core.designsystem.theme.CobaltBrush
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 
 @Composable
 fun NumericField(
@@ -43,6 +50,7 @@ fun NumericField(
         suffix = suffix?.let { { Text(it) } },
         singleLine = true,
         enabled = enabled,
+        shape = RoundedCornerShape(9.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
     )
 }
@@ -61,6 +69,7 @@ fun TextFieldLine(
         modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
         singleLine = singleLine,
+        shape = RoundedCornerShape(9.dp),
     )
 }
 
@@ -71,9 +80,11 @@ fun BreakdownCard(
     modifier: Modifier = Modifier,
     highlight: String? = null,
 ) {
+    val palette = pressQuotePalette()
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(13.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.paper),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,7 +100,7 @@ fun BreakdownCard(
                 Text(
                     highlight,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = palette.accent,
                 )
             }
         }
@@ -137,7 +148,16 @@ fun ErrorState(
 
 @Composable
 fun PrimaryAction(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick = onClick, modifier = modifier.fillMaxWidth(), enabled = enabled) {
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(CobaltBrush),
+        enabled = enabled,
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
+    ) {
         Text(label)
     }
 }

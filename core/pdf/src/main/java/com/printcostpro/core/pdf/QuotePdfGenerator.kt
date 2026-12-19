@@ -54,7 +54,7 @@ class QuotePdfGenerator @Inject constructor(
 
             var y = 48f
             val branded = request.isPro
-            val headerName = if (branded) request.shop.shopName.ifBlank { "PrintCost Pro" } else "PrintCost Pro Quote"
+            val headerName = if (branded) request.shop.shopName.ifBlank { "PressQuote" } else "PressQuote"
             canvas.drawText(headerName, 40f, y, titlePaint)
             y += 22f
             if (branded) {
@@ -89,21 +89,20 @@ class QuotePdfGenerator @Inject constructor(
             canvas.drawText("Quantity: ${request.job.quantity}", 40f, y, bodyPaint)
             y += 24f
 
-            canvas.drawText("Itemized breakdown", 40f, y, titlePaint.apply { textSize = 14f })
+            canvas.drawText("QUOTE", 40f, y, titlePaint.apply { textSize = 14f })
             y += 20f
             val symbol = request.currencySymbol.ifBlank { "$" }
-            val lines = request.lineItems.ifEmpty {
-                listOf(
-                    "Unit cost" to money(request.job.unitCost, symbol),
-                    "Total cost" to money(request.job.totalCost, symbol),
-                    "Suggested price" to money(request.job.suggestedPrice, symbol),
-                )
-            }
-            lines.forEach { (label, value) ->
-                canvas.drawText(label, 40f, y, bodyPaint)
-                canvas.drawText(value, 400f, y, bodyPaint)
-                y += 16f
-            }
+            val unitPrice = if (request.job.quantity > 0) request.job.suggestedPrice / request.job.quantity else request.job.suggestedPrice
+            canvas.drawText("Description", 40f, y, bodyPaint)
+            canvas.drawText("Qty", 300f, y, bodyPaint)
+            canvas.drawText("Amount", 400f, y, bodyPaint)
+            y += 16f
+            canvas.drawText(request.job.mode.name.replace('_', ' '), 40f, y, bodyPaint)
+            canvas.drawText(request.job.quantity.toString(), 300f, y, bodyPaint)
+            canvas.drawText(money(request.job.suggestedPrice, symbol), 400f, y, bodyPaint)
+            y += 16f
+            canvas.drawText("Unit price ${money(unitPrice, symbol)}", 40f, y, mutedPaint)
+            y += 16f
 
             val tax = request.job.suggestedPrice * (request.job.taxPercent / 100.0)
             val grand = request.job.suggestedPrice + tax
@@ -135,7 +134,7 @@ class QuotePdfGenerator @Inject constructor(
 
             if (!branded) {
                 canvas.drawText(
-                    "Created with PrintCost Pro Free  •  Upgrade for a clean branded PDF",
+                    "Created with PressQuote",
                     40f,
                     800f,
                     mutedPaint,

@@ -7,7 +7,31 @@ import org.junit.Test
 class CostCalculatorsTest {
 
     @Test
-    fun dtf_appliesWasteLaborAndMargin() {
+    fun dtf_starterRecipe_matchesHandbookPrice() {
+        val result = DtfDtgCalculator.calculate(
+            DtfDtgInputs(
+                garmentCost = 4.5,
+                transferOrInkCost = 1.25,
+                filmPowderCost = 0.25,
+                pressMinutes = 1.5,
+                laborRatePerHour = 18.0,
+                overheadPerUnit = 0.25,
+                wastePercent = 5.0,
+                quantity = 50,
+                pricingMode = PricingMode.MARGIN,
+                pricingPercent = 40.0,
+            ),
+        )
+        assertThat(result.isValid).isTrue()
+        assertThat(result.unitCost).isWithin(0.001).of(7.00)
+        assertThat(result.unitSuggestedPrice).isWithin(0.001).of(11.67)
+        assertThat(result.suggestedPrice).isWithin(0.001).of(583.50)
+        assertThat(result.totalCost).isWithin(0.001).of(350.00)
+        assertThat(result.grossProfit).isWithin(0.001).of(233.50)
+    }
+
+    @Test
+    fun dtf_appliesWasteToMaterialsOnly() {
         val result = DtfDtgCalculator.calculate(
             DtfDtgInputs(
                 garmentCost = 4.0,
@@ -22,11 +46,10 @@ class CostCalculatorsTest {
                 pricingPercent = 40.0,
             ),
         )
-        // labor = 6/60*20 = 2; base = 4+2+1+2+0.5 = 9.5; waste 10% => 10.45
+        // materials 7 * 1.10 = 7.7; labor 2; overhead 0.5 => 10.2
         assertThat(result.isValid).isTrue()
-        assertThat(result.unitCost).isWithin(0.001).of(10.45)
-        assertThat(result.totalCost).isWithin(0.001).of(104.5)
-        assertThat(result.unitSuggestedPrice).isWithin(0.001).of(10.45 / 0.6)
+        assertThat(result.unitCost).isWithin(0.001).of(10.2)
+        assertThat(result.totalCost).isWithin(0.001).of(102.0)
         assertThat(result.quantity).isEqualTo(10)
     }
 
@@ -91,19 +114,15 @@ class CostCalculatorsTest {
     }
 
     @Test
-    fun embroidery_wastePercentIncreasesUnitCost() {
-        val base = EmbroideryCalculator.calculate(
-            EmbroideryInputs(garmentCost = 10.0, quantity = 1, wastePercent = 0.0, pricingPercent = 0.0),
-        )
-        val wasted = EmbroideryCalculator.calculate(
+    fun embroidery_doesNotApplyWasteToStitchLabor() {
+        val result = EmbroideryCalculator.calculate(
             EmbroideryInputs(garmentCost = 10.0, quantity = 1, wastePercent = 20.0, pricingPercent = 0.0),
         )
-        assertThat(wasted.unitCost).isWithin(0.001).of(12.0)
-        assertThat(base.unitCost).isWithin(0.001).of(10.0)
+        assertThat(result.unitCost).isWithin(0.001).of(10.0)
     }
 
     @Test
-    fun sublimation_includesPressLaborAndWaste() {
+    fun sublimation_includesPressLaborAndWasteOnMaterials() {
         val result = SublimationCalculator.calculate(
             SublimationInputs(
                 blankCost = 3.0,
@@ -115,9 +134,9 @@ class CostCalculatorsTest {
                 pricingPercent = 40.0,
             ),
         )
-        // labor = 0.9; base = 5.4; waste 5% => 5.67
-        assertThat(result.unitCost).isWithin(0.001).of(5.67)
-        assertThat(result.totalCost).isWithin(0.001).of(22.68)
+        // materials 4.5 * 1.05 = 4.725; labor 0.9; unit = 5.625
+        assertThat(result.unitCost).isWithin(0.001).of(5.625)
+        assertThat(result.totalCost).isWithin(0.001).of(22.50)
     }
 
     @Test
@@ -139,7 +158,7 @@ class CostCalculatorsTest {
                 pricingPercent = 40.0,
             ),
         )
-        // setup = 2; ink = 1.2; unit = 3.5+2+1.2+1.25 = 7.95
+        // setup = 2; ink = 1.2; unit = 3.5+1.2+1.25+2 = 7.95
         assertThat(result.unitCost).isWithin(0.001).of(7.95)
         assertThat(result.quantity).isEqualTo(25)
     }
@@ -153,8 +172,30 @@ class CostCalculatorsTest {
     }
 
     @Test
+    fun gangSheet_starterFitsThirtyThreeRotated() {
+        val result = GangSheetCalculator.calculate(
+            GangSheetInputs(
+                sheetWidth = 22.0,
+                sheetHeight = 60.0,
+                designWidth = 5.0,
+                designHeight = 7.0,
+                spacing = 0.25,
+                margin = 0.25,
+                sheetCost = 35.0,
+                quantity = 50,
+                pricingPercent = 40.0,
+            ),
+        )
+        assertThat(result.designsPerSheet).isEqualTo(33)
+        assertThat(result.rotated).isTrue()
+        assertThat(result.sheetsNeeded).isEqualTo(2)
+        assertThat(result.spareSlots).isEqualTo(16)
+        assertThat(result.breakdown.unitCost).isWithin(0.001).of(1.40)
+        assertThat(result.breakdown.unitSuggestedPrice).isWithin(0.001).of(2.34)
+    }
+
+    @Test
     fun gangSheet_countsFitAndAllowsRotation() {
-        val uprightOnlyWouldBeLess: Int
         val result = GangSheetCalculator.calculate(
             GangSheetInputs(
                 sheetWidth = 22.0,
@@ -168,8 +209,6 @@ class CostCalculatorsTest {
                 pricingPercent = 0.0,
             ),
         )
-        // 22x12 sheet: 10x8 => 2 cols x 1 row = 2; rotated 8x10 => 2 cols x 1 row = 2
-        // Use a case where rotation wins:
         val rotated = GangSheetCalculator.calculate(
             GangSheetInputs(
                 sheetWidth = 20.0,
@@ -183,13 +222,10 @@ class CostCalculatorsTest {
                 pricingPercent = 0.0,
             ),
         )
-        // 11x6: cols=1, rows=2 => 2; rotated 6x11: cols=3, rows=1 => 3
         assertThat(rotated.designsPerSheet).isEqualTo(3)
         assertThat(rotated.rotated).isTrue()
         assertThat(rotated.sheetsNeeded).isEqualTo(2)
         assertThat(rotated.costPerDesign).isWithin(0.001).of(10.0 / 3.0)
-        uprightOnlyWouldBeLess = 2
-        assertThat(rotated.designsPerSheet).isGreaterThan(uprightOnlyWouldBeLess)
         assertThat(result.designsPerSheet).isAtLeast(1)
     }
 

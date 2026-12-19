@@ -22,7 +22,7 @@ class StarterDataSeeder @Inject constructor(
         if (shopDao.get() == null) {
             shopDao.upsert(
                 ShopProfile(
-                    shopName = "PrintCost Shop",
+                    shopName = "PressQuote Shop",
                     contactName = "Shop Owner",
                     phone = "",
                     email = "",

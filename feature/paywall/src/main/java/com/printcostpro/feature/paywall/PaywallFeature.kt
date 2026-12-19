@@ -1,18 +1,30 @@
 package com.printcostpro.feature.paywall
 
 import android.app.Activity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -26,6 +38,9 @@ import com.printcostpro.core.billing.BillingService
 import com.printcostpro.core.billing.EntitlementRepository
 import com.printcostpro.core.billing.ProOffer
 import com.printcostpro.core.designsystem.component.PrimaryAction
+import com.printcostpro.core.designsystem.theme.AcidLime
+import com.printcostpro.core.designsystem.theme.BarlowCondensed
+import com.printcostpro.core.designsystem.theme.MidnightBrush
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +54,7 @@ data class PaywallUiState(
     val reason: String = "",
     val offers: List<ProOffer> = emptyList(),
     val isPro: Boolean = false,
+    val yearlySelected: Boolean = true,
     val error: String? = null,
 )
 
@@ -56,10 +72,8 @@ class PaywallViewModel @Inject constructor(
         viewModelScope.launch { billingService.start() }
         viewModelScope.launch {
             combine(billingService.offers, entitlements.isPro, billingService.lastError) { offers, pro, error ->
-                PaywallUiState(offers = offers, isPro = pro, error = error)
-            }.collect { incoming ->
-                _uiState.value = incoming.copy(reason = _uiState.value.reason)
-            }
+                PaywallUiState(offers = offers, isPro = pro, error = error, yearlySelected = _uiState.value.yearlySelected, reason = _uiState.value.reason)
+            }.collect { _uiState.value = it }
         }
     }
 
@@ -67,11 +81,16 @@ class PaywallViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(reason = reason)
     }
 
-    fun purchase(activity: Activity, productId: String) {
-        analytics.logEvent(AnalyticsEvents.PRO_PURCHASE_CLICK, mapOf("sku" to productId))
-        val launched = billingService.launchPurchase(activity, productId)
+    fun selectYearly(yearly: Boolean) {
+        _uiState.value = _uiState.value.copy(yearlySelected = yearly)
+    }
+
+    fun purchase(activity: Activity) {
+        val sku = if (_uiState.value.yearlySelected) BillingProducts.PRO_YEARLY else BillingProducts.PRO_MONTHLY
+        analytics.logEvent(AnalyticsEvents.PRO_PURCHASE_CLICK, mapOf("sku" to sku))
+        val launched = billingService.launchPurchase(activity, sku)
         if (launched) {
-            analytics.logEvent(AnalyticsEvents.PURCHASE, mapOf("sku" to productId))
+            analytics.logEvent(AnalyticsEvents.PURCHASE, mapOf("sku" to sku))
         }
     }
 
@@ -92,13 +111,10 @@ fun PaywallRoute(
     LaunchedEffect(state.isPro) { if (state.isPro) onClose() }
     PaywallScreen(
         state = state,
-        onYearly = {
+        onSelectYearly = viewModel::selectYearly,
+        onContinue = {
             val activity = context as? Activity
-            if (activity != null) viewModel.purchase(activity, BillingProducts.PRO_YEARLY)
-        },
-        onMonthly = {
-            val activity = context as? Activity
-            if (activity != null) viewModel.purchase(activity, BillingProducts.PRO_MONTHLY)
+            if (activity != null) viewModel.purchase(activity)
         },
         onRestore = viewModel::restore,
         onClose = onClose,
@@ -108,33 +124,110 @@ fun PaywallRoute(
 @Composable
 fun PaywallScreen(
     state: PaywallUiState,
-    onYearly: () -> Unit,
-    onMonthly: () -> Unit,
+    onSelectYearly: (Boolean) -> Unit,
+    onContinue: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val yearly = state.offers.firstOrNull { it.productId == BillingProducts.PRO_YEARLY }
-    val monthly = state.offers.firstOrNull { it.productId == BillingProducts.PRO_MONTHLY }
     Column(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF111413))
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("PrintCost Pro", style = MaterialTheme.typography.headlineMedium)
-        Text(reasonCopy(state.reason), style = MaterialTheme.typography.bodyLarge)
-        Text("• Custom shop logo and branding on every PDF")
-        Text("• Unlimited saved jobs beyond the 5 free quotes")
-        Text("• Gang sheet batch export")
-        Text("No ads. Cancel anytime in Google Play.")
-        PrimaryAction("Yearly  ${yearly?.priceLabel ?: BillingProducts.YEARLY_ANCHOR_PRICE}", onYearly)
-        OutlinedButton(onClick = onMonthly) {
-            Text("Monthly  ${monthly?.priceLabel ?: BillingProducts.MONTHLY_PLACEHOLDER_PRICE}")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onClose) { Text("Close", color = Color.White) }
         }
-        OutlinedButton(onClick = onRestore) { Text("Restore purchases") }
-        OutlinedButton(onClick = onClose) { Text("Not now") }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(AcidLime)
+                .padding(16.dp),
+        ) {
+            Column {
+                Text("Inkline Studio", color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
+                Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
+                Text("Classic DTF tee   × 50", color = Color(0xFF111413))
+                Text("TOTAL   $583.50", color = Color(0xFF111413), style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        Text("Put your name on every quote", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+        listOf(
+            "Your logo, no app footer",
+            "Unlimited quotes and recipes",
+            "Batch costing for gang sheets",
+            "Local backup and CSV export",
+        ).forEach { perk ->
+            Text("✓  $perk", color = Color(0xFFFAF9EF), style = MaterialTheme.typography.bodyLarge)
+        }
+        PlanCard(
+            title = "Yearly",
+            price = "$49.99",
+            subtitle = "About $4.17 per month",
+            selected = state.yearlySelected,
+            badge = "Best value",
+            onClick = { onSelectYearly(true) },
+        )
+        PlanCard(
+            title = "Monthly",
+            price = "$5.99",
+            subtitle = "Sample monthly price",
+            selected = !state.yearlySelected,
+            badge = null,
+            onClick = { onSelectYearly(false) },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onRestore) { Text("Restore", color = Color(0xFF9DB7FF)) }
+            Text("Privacy & terms", color = Color(0xFFC3C7BD), modifier = Modifier.padding(12.dp))
+        }
+        PrimaryAction(
+            if (state.yearlySelected) "Continue · $49.99 / year →" else "Continue · $5.99 / month →",
+            onContinue,
+        )
+        Text("Manage renewal in Google Play.", color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
         val error = state.error
-        if (error != null) {
-            Text(error, color = MaterialTheme.colorScheme.error)
+        if (error != null) Text(error, color = Color(0xFFFF95AC))
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun PlanCard(
+    title: String,
+    price: String,
+    subtitle: String,
+    selected: Boolean,
+    badge: String?,
+    onClick: () -> Unit,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(if (selected) Color(0xFF20365A) else Color(0xFF1C211F))
+            .padding(16.dp)
+            .then(Modifier),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium)
+            if (badge != null) {
+                Text(
+                    badge,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(AcidLime)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = Color(0xFF111413),
+                )
+            }
         }
+        Text(price, color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
+        Text(subtitle, color = Color(0xFFC3C7BD))
+        TextButton(onClick = onClick) { Text(if (selected) "Selected" else "Choose", color = AcidLime) }
     }
 }
 
@@ -142,5 +235,5 @@ private fun reasonCopy(reason: String): String = when (reason) {
     "custom_branding" -> "Add your shop logo and contact details to customer quotes."
     "unlimited_saved_jobs" -> "Free shops can keep 5 saved jobs. Pro removes that cap."
     "gang_sheet_batch_export" -> "Export gang sheet batches as branded quote PDFs."
-    else -> "Unlock branded quotes and unlimited job history when you need them."
+    else -> "Put your name on every quote."
 }

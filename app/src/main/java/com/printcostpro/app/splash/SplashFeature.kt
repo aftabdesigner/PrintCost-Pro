@@ -1,34 +1,73 @@
 package com.printcostpro.app.splash
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.printcostpro.core.analytics.AnalyticsEvents
 import com.printcostpro.core.analytics.FirebaseLogUtils
+import com.printcostpro.core.common.model.PrintMode
+import com.printcostpro.core.common.model.UnitSystem
 import com.printcostpro.core.database.prefs.AppPreferences
+import com.printcostpro.core.designsystem.R
+import com.printcostpro.core.designsystem.component.PrimaryAction
+import com.printcostpro.core.designsystem.theme.AcidLime
+import com.printcostpro.core.designsystem.theme.BarlowCondensed
+import com.printcostpro.core.designsystem.theme.MidnightBrush
+import com.printcostpro.core.designsystem.theme.ProductGradients
+import com.printcostpro.core.designsystem.theme.SplashCobalt
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
+enum class FirstRunStep { SPLASH, INTRO, SETUP, DONE }
+
 @Immutable
 data class SplashUiState(
+    val step: FirstRunStep = FirstRunStep.SPLASH,
+    val introIndex: Int = 0,
+    val method: PrintMode = PrintMode.DTF_DTG,
+    val currencyCode: String = "USD",
+    val unitSystem: UnitSystem = UnitSystem.INCHES,
     val ready: Boolean = false,
 )
 
@@ -43,19 +82,55 @@ class SplashViewModel @Inject constructor(
     init {
         analytics.logEvent(AnalyticsEvents.SPLASH_VIEW)
         viewModelScope.launch {
-            withTimeoutOrNull(4_000L) {
-                preferences.currency.collect { /* warm datastore */ return@collect }
-            }
-            delay(250)
+            val returning = withTimeoutOrNull(4_000L) { preferences.firstRunComplete.first() } ?: false
+            delay(850)
             analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
-            _uiState.value = SplashUiState(ready = true)
+            if (returning) {
+                _uiState.value = SplashUiState(step = FirstRunStep.DONE, ready = true)
+            } else {
+                _uiState.value = _uiState.value.copy(step = FirstRunStep.INTRO)
+            }
         }
         viewModelScope.launch {
             delay(4_000L)
-            if (!_uiState.value.ready) {
+            if (_uiState.value.step == FirstRunStep.SPLASH) {
                 analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
-                _uiState.value = SplashUiState(ready = true)
+                val returning = preferences.firstRunComplete.first()
+                _uiState.value = if (returning) {
+                    SplashUiState(step = FirstRunStep.DONE, ready = true)
+                } else {
+                    _uiState.value.copy(step = FirstRunStep.INTRO)
+                }
             }
+        }
+    }
+
+    fun skip() = finish()
+
+    fun nextIntro() {
+        val next = _uiState.value.introIndex + 1
+        if (next >= 3) {
+            _uiState.value = _uiState.value.copy(step = FirstRunStep.SETUP)
+        } else {
+            _uiState.value = _uiState.value.copy(introIndex = next)
+        }
+    }
+
+    fun setMethod(mode: PrintMode) {
+        _uiState.value = _uiState.value.copy(method = mode)
+    }
+
+    fun setUnits(system: UnitSystem) {
+        _uiState.value = _uiState.value.copy(unitSystem = system)
+    }
+
+    fun finish() {
+        viewModelScope.launch {
+            preferences.setPreferredMode(_uiState.value.method.name)
+            preferences.setUnitSystem(_uiState.value.unitSystem)
+            preferences.setCurrency(_uiState.value.currencyCode, "$")
+            preferences.setFirstRunComplete(true)
+            _uiState.value = _uiState.value.copy(step = FirstRunStep.DONE, ready = true)
         }
     }
 }
@@ -69,17 +144,168 @@ fun SplashRoute(
     LaunchedEffect(state.ready) {
         if (state.ready) onFinished()
     }
-    SplashScreen()
+    when (state.step) {
+        FirstRunStep.SPLASH -> SplashScreen()
+        FirstRunStep.INTRO -> OnboardingScreen(
+            index = state.introIndex,
+            onSkip = viewModel::skip,
+            onContinue = viewModel::nextIntro,
+        )
+        FirstRunStep.SETUP -> ShopSetupScreen(
+            state = state,
+            onSkip = viewModel::skip,
+            onMethod = viewModel::setMethod,
+            onUnits = viewModel::setUnits,
+            onStart = viewModel::finish,
+        )
+        FirstRunStep.DONE -> SplashScreen()
+    }
 }
 
 @Composable
 fun SplashScreen() {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SplashCobalt),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("PrintCost Pro", style = MaterialTheme.typography.displaySmall)
-        Text("Shop-floor pricing in seconds", style = MaterialTheme.typography.bodyLarge)
+        Image(
+            painter = painterResource(R.drawable.printcost_foreground),
+            contentDescription = "PressQuote",
+            modifier = Modifier.size(120.dp),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
+        Text("Cost it. Quote it. Print it.", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun OnboardingScreen(
+    index: Int,
+    onSkip: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    val palette = pressQuotePalette()
+    val titles = listOf("Price with confidence", "Fit more on every sheet", "Send a polished quote")
+    val bodies = listOf(
+        "Include materials, labor and waste. See your profit before you give a price.",
+        "Compare two layouts and see how many sheets your order actually needs.",
+        "Share a client-ready PDF with your artwork. Your costs and profit stay private.",
+    )
+    val art = listOf(R.drawable.artwork_0, R.drawable.artwork_4, R.drawable.artwork_2)
+    val badge = listOf("$11.67" to "per piece", "33" to "designs per sheet", "$583.50" to "order total")
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .padding(20.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onSkip) { Text("Skip", color = palette.accent) }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(ProductGradients[index.coerceIn(0, 2)])),
+        ) {
+            Image(
+                painter = painterResource(art[index]),
+                contentDescription = titles[index],
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(210.dp),
+                contentScale = ContentScale.Fit,
+            )
+            Column(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(MidnightBrush)
+                    .padding(12.dp),
+            ) {
+                Text(badge[index].first, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                Text(badge[index].second, color = AcidLime, style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Text("0${index + 1} / 03", color = palette.mut, style = MaterialTheme.typography.labelLarge)
+        Text(titles[index], style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Start)
+        Text(bodies[index], color = palette.mut, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.weight(1f))
+        PrimaryAction(if (index == 2) "Set up my shop" else "Continue", onContinue)
+    }
+}
+
+@Composable
+private fun ShopSetupScreen(
+    state: SplashUiState,
+    onSkip: () -> Unit,
+    onMethod: (PrintMode) -> Unit,
+    onUnits: (UnitSystem) -> Unit,
+    onStart: () -> Unit,
+) {
+    val palette = pressQuotePalette()
+    val methods = listOf(
+        PrintMode.DTF_DTG to "DTF / DTG",
+        PrintMode.EMBROIDERY to "Embroidery",
+        PrintMode.SUBLIMATION to "Sublimation",
+        PrintMode.SCREEN_PRINT to "Screen Print",
+        PrintMode.GANG_SHEET to "Gang Sheet",
+    )
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onSkip) { Text("Skip", color = palette.accent) }
+        }
+        Text("Set up your shop", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose the defaults for your next quote.", color = palette.mut)
+        Text("MAIN PRINT METHOD", style = MaterialTheme.typography.labelLarge, color = palette.mut)
+        methods.forEachIndexed { index, (mode, label) ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(if (state.method == mode) palette.tone else palette.paper)
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Image(
+                    painter = painterResource(
+                        listOf(
+                            R.drawable.artwork_0,
+                            R.drawable.artwork_1,
+                            R.drawable.artwork_2,
+                            R.drawable.artwork_3,
+                            R.drawable.artwork_4,
+                        )[index],
+                    ),
+                    contentDescription = label,
+                    modifier = Modifier.size(48.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                FilterChip(selected = state.method == mode, onClick = { onMethod(mode) }, label = { Text(if (state.method == mode) "Selected" else "Choose") })
+            }
+        }
+        Text("Currency & units", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = state.unitSystem == UnitSystem.INCHES, onClick = { onUnits(UnitSystem.INCHES) }, label = { Text("Inches (in)") })
+            FilterChip(selected = state.unitSystem == UnitSystem.CENTIMETERS, onClick = { onUnits(UnitSystem.CENTIMETERS) }, label = { Text("Centimeters (cm)") })
+        }
+        Text("${state.currencyCode} · ${if (state.unitSystem == UnitSystem.INCHES) "in" else "cm"}", color = palette.mut)
+        Text("No account needed. Works offline.", color = palette.mut)
+        PrimaryAction("Start calculating →", onStart)
     }
 }

@@ -161,7 +161,7 @@ class QuoteEditorViewModel @Inject constructor(
                 )
                 val id = quoteRepository.save(job)
                 val shop = shopProfileRepository.get()
-                if (!state.isPro && (shop.logoUri != null || shop.shopName != "PrintCost Shop")) {
+                if (!state.isPro && (shop.logoUri != null || shop.shopName != "PressQuote Shop")) {
                     eventsChannel.send(QuotesEvent.OpenPaywall("custom_branding"))
                 }
                 val result = pdfGenerator.generate(

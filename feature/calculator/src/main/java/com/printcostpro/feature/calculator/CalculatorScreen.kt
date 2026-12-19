@@ -1,26 +1,57 @@
 package com.printcostpro.feature.calculator
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -30,10 +61,16 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.printcostpro.core.common.calc.CurrencyFormatter
 import com.printcostpro.core.common.model.PricingMode
 import com.printcostpro.core.common.model.PrintMode
-import com.printcostpro.core.designsystem.component.BreakdownCard
+import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PrimaryAction
-import com.printcostpro.core.designsystem.component.TextFieldLine
+import com.printcostpro.core.designsystem.theme.AcidLime
+import com.printcostpro.core.designsystem.theme.BarlowCondensed
+import com.printcostpro.core.designsystem.theme.CobaltBrush
+import com.printcostpro.core.designsystem.theme.MidnightBrush
+import com.printcostpro.core.designsystem.theme.ProductGradients
+import com.printcostpro.core.designsystem.theme.TabularPrice
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 
 @Composable
 fun CalculatorRoute(
@@ -61,164 +98,478 @@ fun CalculatorRoute(
             contentPadding = padding,
             onMode = viewModel::onMode,
             onUpdate = viewModel::update,
+            onStep = viewModel::stepQuantity,
+            onReset = viewModel::resetStarter,
             onSaveRecipe = viewModel::saveRecipe,
             onCreateQuote = viewModel::createQuote,
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculatorScreen(
     state: CalculatorUiState,
     contentPadding: PaddingValues,
     onMode: (PrintMode) -> Unit,
     onUpdate: ((CalculatorUiState) -> CalculatorUiState) -> Unit,
+    onStep: (Int) -> Unit,
+    onReset: () -> Unit,
     onSaveRecipe: () -> Unit,
     onCreateQuote: () -> Unit,
 ) {
+    val palette = pressQuotePalette()
     val symbol = state.currencySymbol
     val unitLabel = if (state.useCentimeters) "cm" else "in"
-    LazyColumn(
-        modifier = Modifier
+    val artwork = artworkFor(state.mode)
+    val gradient = ProductGradients[modeIndex(state.mode)]
+
+    Column(
+        Modifier
             .fillMaxSize()
+            .background(palette.bg)
             .padding(contentPadding),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title", contentType = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Cost Calculator", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Instant shop-floor pricing. No account required.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(painterResource(R.drawable.printcost_foreground), contentDescription = null, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("PRESSQUOTE", fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${state.currencyCode} · $unitLabel",
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.paper)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            IconButton(onClick = onReset) { Icon(Icons.Outlined.Refresh, contentDescription = "Reset") }
+            IconButton(onClick = { onUpdate { it.copy(showGuide = true) } }) {
+                Icon(Icons.Outlined.HelpOutline, contentDescription = "Help")
             }
         }
-        item(key = "modes", contentType = "tabs") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(
-                    items = PrintMode.entries,
-                    key = { it.name },
-                    contentType = { "mode" },
-                ) { mode ->
-                    FilterChip(
-                        selected = state.mode == mode,
-                        onClick = { onMode(mode) },
-                        label = { Text(modeLabel(mode)) },
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(PrintMode.entries, key = { it.name }, contentType = { "mode" }) { mode ->
+                val selected = state.mode == mode
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(if (selected) palette.tone else Color.Transparent)
+                        .clickable { onMode(mode) }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(modeLabel(mode), color = if (selected) palette.accent else palette.mut, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "recipe", contentType = "recipe") {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(138.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Brush.linearGradient(gradient))
+                        .clickable { onUpdate { it.copy(showRecipes = true) } }
+                        .padding(16.dp),
+                ) {
+                    Column {
+                        Text("STARTER RECIPE", style = MaterialTheme.typography.labelLarge, color = Color(0xFF323932))
+                        Text(state.recipeName.ifBlank { starterName(state.mode) }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF111413))
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            "Change recipe",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(Color(0xE8FFFFFF))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            color = Color(0xFF372760),
+                        )
+                    }
+                    Image(
+                        painter = painterResource(artwork),
+                        contentDescription = state.recipeName,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .size(120.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            }
+            item(key = "qty", contentType = "qty") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(palette.paper)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Order quantity", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.soft)
+                            .clickable { onStep(-1) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("−", color = palette.accent, style = MaterialTheme.typography.titleLarge) }
+                    BasicTextField(
+                        value = state.quantity,
+                        onValueChange = { value -> if (value.all { it.isDigit() }) onUpdate { it.copy(quantity = value) } },
+                        modifier = Modifier.width(56.dp),
+                        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, color = palette.ink),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                    )
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(CobaltBrush)
+                            .clickable { onStep(1) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text("+", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+                }
+            }
+            item(key = "result", contentType = "result") {
+                ResultCard(state, symbol)
+            }
+            if (state.mode == PrintMode.GANG_SHEET && state.gang != null && state.result.isValid) {
+                item(key = "gang", contentType = "gang") {
+                    GangLayoutCard(state)
+                }
+            }
+            item(key = "quick", contentType = "quick") {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickCard(
+                        title = if (state.mode == PrintMode.GANG_SHEET) "Sheet setup" else "Job costs",
+                        subtitle = if (state.mode == PrintMode.GANG_SHEET) {
+                            "${state.sheetWidth} × ${state.sheetHeight} $unitLabel"
+                        } else {
+                            "${CurrencyFormatter.format(state.result.unitCost, symbol)} / pc"
+                        },
+                        modifier = Modifier.weight(1f),
+                        onClick = { onUpdate { it.copy(showCosts = true) } },
+                    )
+                    QuickCard(
+                        title = "Pricing",
+                        subtitle = "${state.pricingPercent}% ${if (state.pricingMode == PricingMode.MARGIN) "margin" else "markup"}",
+                        modifier = Modifier.weight(1f),
+                        onClick = { onUpdate { it.copy(showPricing = true) } },
+                    )
+                }
+            }
+            if (state.mode == PrintMode.GANG_SHEET) {
+                item(key = "batch", contentType = "batch") {
+                    OutlinedButton(
+                        onClick = onCreateQuote,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                    ) { Text("Batch costing & export") }
+                }
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(palette.bg)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onSaveRecipe,
+                modifier = Modifier.weight(1f),
+                enabled = !state.isSaving,
+                shape = RoundedCornerShape(10.dp),
+            ) { Text("Save recipe") }
+            Box(Modifier.weight(1.4f)) {
+                PrimaryAction("Create quote →", onCreateQuote)
+            }
+        }
+    }
+
+    if (state.showCosts) {
+        ModalBottomSheet(
+            onDismissRequest = { onUpdate { it.copy(showCosts = false) } },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            CostSheet(state, unitLabel, onUpdate)
+        }
+    }
+    if (state.showPricing) {
+        ModalBottomSheet(
+            onDismissRequest = { onUpdate { it.copy(showPricing = false) } },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            PricingSheet(state, onUpdate)
+        }
+    }
+    if (state.showRecipes) {
+        ModalBottomSheet(
+            onDismissRequest = { onUpdate { it.copy(showRecipes = false) } },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Choose a recipe", style = MaterialTheme.typography.headlineMedium)
+                PrintMode.entries.forEach { mode ->
+                    Text(
+                        starterName(mode),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(palette.soft)
+                            .clickable {
+                                onMode(mode)
+                                onUpdate { it.copy(showRecipes = false) }
+                            }
+                            .padding(14.dp),
                     )
                 }
             }
         }
-        item(key = "common", contentType = "fields") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                NumericField("Quantity", state.quantity, { value -> onUpdate { it.copy(quantity = value) } })
-                NumericField(
-                    if (state.pricingMode == PricingMode.MARGIN) "Margin %" else "Markup %",
-                    state.pricingPercent,
-                    { value -> onUpdate { it.copy(pricingPercent = value) } },
-                    suffix = "%",
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = state.pricingMode == PricingMode.MARGIN,
-                        onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARGIN) } },
-                        label = { Text("Margin") },
-                    )
-                    FilterChip(
-                        selected = state.pricingMode == PricingMode.MARKUP,
-                        onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARKUP) } },
-                        label = { Text("Markup") },
-                    )
-                }
-            }
-        }
-        item(key = "mode_fields_${state.mode.name}", contentType = "mode_fields") {
-            ModeFields(state, unitLabel, onUpdate)
-        }
-        item(key = "results", contentType = "results") {
-            if (state.result.isValid) {
-                val extra = buildList {
-                    addAll(state.result.lineItems.map { it.label to CurrencyFormatter.format(it.amount, symbol) })
-                    if (state.gangExtra != null) add("Gang fit" to state.gangExtra)
-                    add("Unit cost" to CurrencyFormatter.format(state.result.unitCost, symbol))
-                    add("Total cost" to CurrencyFormatter.format(state.result.totalCost, symbol))
-                    add("Gross profit" to CurrencyFormatter.format(state.result.grossProfit, symbol))
-                    add("Profit margin" to "${"%.1f".format(state.result.profitMarginPercent)}%")
-                }
-                BreakdownCard(
-                    title = "Live pricing",
-                    rows = extra,
-                    highlight = "Sell ${CurrencyFormatter.format(state.result.suggestedPrice, symbol)}",
-                )
-            } else {
-                BreakdownCard(
-                    title = "Check inputs",
-                    rows = listOf("Status" to (state.result.errorMessage ?: "Enter valid job details.")),
-                )
-            }
-        }
-        item(key = "recipe_name", contentType = "save") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextFieldLine("Recipe name", state.recipeName, { value -> onUpdate { it.copy(recipeName = value) } })
-                PrimaryAction("Save Recipe", onSaveRecipe, enabled = !state.isSaving)
-                PrimaryAction("Create Quote PDF", onCreateQuote)
+    }
+    if (state.showGuide) {
+        ModalBottomSheet(
+            onDismissRequest = { onUpdate { it.copy(showGuide = false) } },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Quick guide", style = MaterialTheme.typography.headlineMedium)
+                Text("At $10 cost, a 50% margin gives $20. A 50% markup gives $15.")
+                Text("A $30 setup adds $3 per piece for 10, or $0.30 per piece for 100.")
+                Text("Compare 0° and 90° layouts. Whole sheets are charged, including empty slots.")
+                PrimaryAction("Got it", onClick = { onUpdate { it.copy(showGuide = false) } })
             }
         }
     }
 }
 
 @Composable
-private fun ModeFields(
+private fun ResultCard(state: CalculatorUiState, symbol: String) {
+    val result = state.result
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(MidnightBrush)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (!result.isValid) {
+            Text(result.errorMessage ?: "Check your inputs", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            return
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column {
+                Text("Selling price", color = Color(0xFFC3C7BD))
+                Text(CurrencyFormatter.format(result.unitSuggestedPrice, symbol), style = TabularPrice, color = Color.White)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Order total", color = Color(0xFFC3C7BD))
+                Text(CurrencyFormatter.format(result.suggestedPrice, symbol), style = TabularPrice, color = Color.White)
+                Text(
+                    "${"%.1f".format(result.profitMarginPercent)}% margin",
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFF133F36))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = AcidLime,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            MiniStat("Unit cost", CurrencyFormatter.format(result.unitCost, symbol))
+            MiniStat("Total cost", CurrencyFormatter.format(result.totalCost, symbol))
+            MiniStat("Gross profit", CurrencyFormatter.format(result.grossProfit, symbol), AcidLime)
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String, color: Color = Color.White) {
+    Column {
+        Text(label, color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
+        Text(value, color = color, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun GangLayoutCard(state: CalculatorUiState) {
+    val palette = pressQuotePalette()
+    val gang = state.gang ?: return
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(palette.paper)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Canvas(
+            Modifier
+                .width(83.dp)
+                .height(140.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.soft),
+        ) {
+            val cols = gang.columns.coerceIn(1, 8)
+            val rows = gang.rows.coerceIn(1, 15)
+            val cellW = size.width / cols
+            val cellH = size.height / rows
+            for (c in 0 until cols) {
+                for (r in 0 until rows) {
+                    drawRoundRect(
+                        color = if (c % 2 == 0) Color(0xFF1E45FF) else Color(0xFF91ACFF),
+                        topLeft = Offset(c * cellW + 2f, r * cellH + 2f),
+                        size = Size(cellW - 4f, cellH - 4f),
+                        cornerRadius = CornerRadius(2f, 2f),
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("${gang.designsPerSheet} designs per sheet", style = MaterialTheme.typography.titleLarge)
+            Text(
+                if (gang.rotated) "90°  ·  +${gang.rotationGain} more" else "0°  ·  Best fit",
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(palette.positive)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                color = palette.gain,
+            )
+            Text("${gang.sheetsNeeded} sheets  ·  ${gang.spareSlots} spare slots", color = palette.mut)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(palette.faint),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth((gang.coveragePercent / 100.0).toFloat().coerceIn(0f, 1f))
+                        .height(6.dp)
+                        .background(palette.accent),
+                )
+            }
+            Text("${"%.1f".format(gang.coveragePercent)}% sheet coverage", color = palette.mut)
+        }
+    }
+}
+
+@Composable
+private fun QuickCard(title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    val palette = pressQuotePalette()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(13.dp))
+            .background(palette.paper)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(subtitle, color = palette.mut)
+    }
+}
+
+@Composable
+private fun CostSheet(
     state: CalculatorUiState,
     unitLabel: String,
     onUpdate: ((CalculatorUiState) -> CalculatorUiState) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .padding(20.dp)
+            .fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(if (state.mode == PrintMode.GANG_SHEET) "Sheet setup" else "Job costs", style = MaterialTheme.typography.headlineMedium)
         when (state.mode) {
             PrintMode.DTF_DTG -> {
-                NumericField("Garment", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
+                NumericField("Garment / blank", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
                 NumericField("Transfer / ink", state.transferOrInkCost, { v -> onUpdate { it.copy(transferOrInkCost = v) } }, suffix = state.currencySymbol)
-                NumericField("Film / powder", state.filmPowderCost, { v -> onUpdate { it.copy(filmPowderCost = v) } }, suffix = state.currencySymbol)
-                NumericField("Press time", state.pressMinutes, { v -> onUpdate { it.copy(pressMinutes = v) } }, suffix = "min")
-                NumericField("Labor rate", state.laborRate, { v -> onUpdate { it.copy(laborRate = v) } }, suffix = "${state.currencySymbol}/hr")
-                NumericField("Overhead / unit", state.overhead, { v -> onUpdate { it.copy(overhead = v) } }, suffix = state.currencySymbol)
-                NumericField("Waste", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
+                NumericField("Film & powder", state.filmPowderCost, { v -> onUpdate { it.copy(filmPowderCost = v) } }, suffix = state.currencySymbol)
+                NumericField("Minutes per piece", state.pressMinutes, { v -> onUpdate { it.copy(pressMinutes = v) } }, suffix = "min")
+                NumericField("Labor per hour", state.laborRate, { v -> onUpdate { it.copy(laborRate = v) } }, suffix = state.currencySymbol)
+                NumericField("Overhead per piece", state.overhead, { v -> onUpdate { it.copy(overhead = v) } }, suffix = state.currencySymbol)
+                NumericField("Waste / misprints", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
             }
             PrintMode.EMBROIDERY -> {
+                NumericField("Garment / blank", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
                 NumericField("Stitch count", state.stitchCount, { v -> onUpdate { it.copy(stitchCount = v) } })
-                NumericField("Rate per 1k stitches", state.ratePerThousand, { v -> onUpdate { it.copy(ratePerThousand = v) } }, suffix = state.currencySymbol)
+                NumericField("Rate per 1,000", state.ratePerThousand, { v -> onUpdate { it.copy(ratePerThousand = v) } }, suffix = state.currencySymbol)
                 NumericField("Digitizing fee", state.digitizingFee, { v -> onUpdate { it.copy(digitizingFee = v) } }, suffix = state.currencySymbol)
-                NumericField("Thread / backing", state.threadBacking, { v -> onUpdate { it.copy(threadBacking = v) } }, suffix = state.currencySymbol)
-                NumericField("Garment", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
+                NumericField("Thread & backing", state.threadBacking, { v -> onUpdate { it.copy(threadBacking = v) } }, suffix = state.currencySymbol)
                 NumericField("Labor", state.embroideryLabor, { v -> onUpdate { it.copy(embroideryLabor = v) } }, suffix = state.currencySymbol)
-                NumericField("Waste", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
             }
             PrintMode.SUBLIMATION -> {
                 NumericField("Blank", state.blankCost, { v -> onUpdate { it.copy(blankCost = v) } }, suffix = state.currencySymbol)
-                NumericField("Paper / ink / tape", state.paperInkTape, { v -> onUpdate { it.copy(paperInkTape = v) } }, suffix = state.currencySymbol)
-                NumericField("Press time", state.pressMinutes, { v -> onUpdate { it.copy(pressMinutes = v) } }, suffix = "min")
-                NumericField("Labor rate", state.laborRate, { v -> onUpdate { it.copy(laborRate = v) } }, suffix = "${state.currencySymbol}/hr")
-                NumericField("Waste", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
+                NumericField("Paper, ink & tape", state.paperInkTape, { v -> onUpdate { it.copy(paperInkTape = v) } }, suffix = state.currencySymbol)
+                NumericField("Minutes per piece", state.pressMinutes, { v -> onUpdate { it.copy(pressMinutes = v) } }, suffix = "min")
+                NumericField("Labor per hour", state.laborRate, { v -> onUpdate { it.copy(laborRate = v) } }, suffix = state.currencySymbol)
+                NumericField("Waste / misprints", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
             }
             PrintMode.SCREEN_PRINT -> {
-                NumericField("Garment", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
-                NumericField("Screens / setup fee", state.screensSetupFee, { v -> onUpdate { it.copy(screensSetupFee = v) } }, suffix = state.currencySymbol)
-                NumericField("Ink colors", state.inkColors, { v -> onUpdate { it.copy(inkColors = v) } })
-                NumericField("Ink cost per color", state.inkCostPerColor, { v -> onUpdate { it.copy(inkCostPerColor = v) } }, suffix = state.currencySymbol)
+                NumericField("Garment / blank", state.garmentCost, { v -> onUpdate { it.copy(garmentCost = v) } }, suffix = state.currencySymbol)
+                NumericField("Number of colors", state.inkColors, { v -> onUpdate { it.copy(inkColors = v) } })
+                NumericField("Ink per color", state.inkCostPerColor, { v -> onUpdate { it.copy(inkCostPerColor = v) } }, suffix = state.currencySymbol)
+                NumericField("Setup total", state.screensSetupFee, { v -> onUpdate { it.copy(screensSetupFee = v) } }, suffix = state.currencySymbol)
                 NumericField("Labor", state.screenLabor, { v -> onUpdate { it.copy(screenLabor = v) } }, suffix = state.currencySymbol)
-                NumericField("Waste", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
+                NumericField("Waste / misprints", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
             }
             PrintMode.GANG_SHEET -> {
                 NumericField("Sheet width", state.sheetWidth, { v -> onUpdate { it.copy(sheetWidth = v) } }, suffix = unitLabel)
                 NumericField("Sheet height", state.sheetHeight, { v -> onUpdate { it.copy(sheetHeight = v) } }, suffix = unitLabel)
+                NumericField("Cost per sheet", state.sheetCost, { v -> onUpdate { it.copy(sheetCost = v) } }, suffix = state.currencySymbol)
                 NumericField("Design width", state.designWidth, { v -> onUpdate { it.copy(designWidth = v) } }, suffix = unitLabel)
                 NumericField("Design height", state.designHeight, { v -> onUpdate { it.copy(designHeight = v) } }, suffix = unitLabel)
                 NumericField("Spacing", state.spacing, { v -> onUpdate { it.copy(spacing = v) } }, suffix = unitLabel)
-                NumericField("Margin", state.margin, { v -> onUpdate { it.copy(margin = v) } }, suffix = unitLabel)
-                NumericField("Sheet cost", state.sheetCost, { v -> onUpdate { it.copy(sheetCost = v) } }, suffix = state.currencySymbol)
+                NumericField("Sheet margin", state.margin, { v -> onUpdate { it.copy(margin = v) } }, suffix = unitLabel)
             }
         }
+        PrimaryAction("Done", onClick = { onUpdate { it.copy(showCosts = false) } })
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun PricingSheet(
+    state: CalculatorUiState,
+    onUpdate: ((CalculatorUiState) -> CalculatorUiState) -> Unit,
+) {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Set your price", style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARGIN) } }) { Text("Margin") }
+            OutlinedButton(onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARKUP) } }) { Text("Markup") }
+        }
+        NumericField(
+            if (state.pricingMode == PricingMode.MARGIN) "Target margin" else "Target markup",
+            state.pricingPercent,
+            { v -> onUpdate { it.copy(pricingPercent = v) } },
+            suffix = "%",
+        )
+        Text("Prices round up to the next cent.")
+        PrimaryAction("Done", onClick = { onUpdate { it.copy(showPricing = false) } })
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -227,5 +578,21 @@ private fun modeLabel(mode: PrintMode): String = when (mode) {
     PrintMode.EMBROIDERY -> "Embroidery"
     PrintMode.SUBLIMATION -> "Sublimation"
     PrintMode.SCREEN_PRINT -> "Screen"
-    PrintMode.GANG_SHEET -> "Gang Sheet"
+    PrintMode.GANG_SHEET -> "Gang sheet"
+}
+
+private fun modeIndex(mode: PrintMode): Int = when (mode) {
+    PrintMode.DTF_DTG -> 0
+    PrintMode.EMBROIDERY -> 1
+    PrintMode.SUBLIMATION -> 2
+    PrintMode.SCREEN_PRINT -> 3
+    PrintMode.GANG_SHEET -> 4
+}
+
+private fun artworkFor(mode: PrintMode): Int = when (mode) {
+    PrintMode.DTF_DTG -> R.drawable.artwork_0
+    PrintMode.EMBROIDERY -> R.drawable.artwork_1
+    PrintMode.SUBLIMATION -> R.drawable.artwork_2
+    PrintMode.SCREEN_PRINT -> R.drawable.artwork_3
+    PrintMode.GANG_SHEET -> R.drawable.artwork_4
 }

@@ -97,5 +97,8 @@ data class GangSheetResult(
     val rows: Int,
     val sheetsNeeded: Int,
     val costPerDesign: Double,
+    val spareSlots: Int = 0,
+    val rotationGain: Int = 0,
+    val coveragePercent: Double = 0.0,
     val breakdown: CostBreakdown,
 )

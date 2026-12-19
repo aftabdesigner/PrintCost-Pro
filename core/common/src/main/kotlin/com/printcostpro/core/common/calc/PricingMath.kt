@@ -50,11 +50,12 @@ object PricingMath {
         if (unitCost < 0.0 || unitCost.isNaN() || unitCost.isInfinite()) {
             return invalid("Cost inputs produced an invalid total.", quantity)
         }
-        val unitPrice = sellingPrice(unitCost, pricingMode, pricingPercent)
+        val rawPrice = sellingPrice(unitCost, pricingMode, pricingPercent)
             ?: return invalid("Margin must be below 100%.", quantity)
-        val totalCost = unitCost * quantity
-        val suggested = unitPrice * quantity
-        val profit = suggested - totalCost
+        val unitPrice = ceilToCent(rawPrice)
+        val totalCost = roundMoney(unitCost * quantity)
+        val suggested = roundMoney(unitPrice * quantity)
+        val profit = roundMoney(suggested - totalCost)
         val margin = if (suggested == 0.0) 0.0 else (profit / suggested) * 100.0
         return CostBreakdown(
             unitCost = unitCost,
@@ -75,4 +76,12 @@ object PricingMath {
     }
 
     fun positiveOrZero(value: Double): Double = max(0.0, value)
+
+    fun ceilToCent(value: Double): Double {
+        return kotlin.math.ceil((value - 1e-9) * 100.0) / 100.0
+    }
+
+    fun roundMoney(value: Double): Double {
+        return kotlin.math.round((value + 1e-9) * 100.0) / 100.0
+    }
 }

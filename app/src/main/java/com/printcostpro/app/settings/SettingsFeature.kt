@@ -155,7 +155,7 @@ private fun varShopState(
         PrimaryAction("Restore purchases", onRestore)
         OutlinedButton(onClick = onRestore) { Text("Restore purchases") }
         Text("Privacy: job data stays on this device. Quotes are shared only when you export a PDF.")
-        Text("Terms: PrintCost Pro provides estimating tools. Confirm prices before sending a customer quote.")
+        Text("Terms: PressQuote provides estimating tools. Confirm prices before sending a customer quote.")
         val message = state.message
         if (message != null) Text(message)
     }

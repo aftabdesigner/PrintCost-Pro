@@ -233,13 +233,13 @@ class BillingService @Inject constructor(
     private fun placeholderOffers(): List<ProOffer> = listOf(
         ProOffer(
             productId = BillingProducts.PRO_YEARLY,
-            title = "PrintCost Pro Yearly",
+            title = "PressQuote Yearly",
             priceLabel = BillingProducts.YEARLY_ANCHOR_PRICE,
             productDetails = null,
         ),
         ProOffer(
             productId = BillingProducts.PRO_MONTHLY,
-            title = "PrintCost Pro Monthly",
+            title = "PressQuote Monthly",
             priceLabel = BillingProducts.MONTHLY_PLACEHOLDER_PRICE,
             productDetails = null,
         ),

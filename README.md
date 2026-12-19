@@ -1,24 +1,26 @@
-# PrintCost Pro
+# PressQuote
 
-Native Android MVP for print-shop cost estimating, branded PDF quotes, saved recipes, and a value-timed Pro paywall.
+Native Android app for print-shop cost estimating, client quotes, saved recipes, and a value-timed Pro paywall.
 
+**Play Store title:** PressQuote: DTF & Print Cost  
+**Visible name:** PressQuote  
 **Package / applicationId:** `com.printcostpro.app`
 
 ## Modules
 
 | Module | Role |
 | --- | --- |
-| `:app` | Hilt application, splash, type-safe navigation, settings |
+| `:app` | Hilt application, first-run splash/onboarding/shop setup, type-safe navigation, settings |
 | `:core:common` | Domain models, dispatchers, five cost calculators |
-| `:core:designsystem` | Material 3 theme, safe click, numeric inputs, empty/error states |
+| `:core:designsystem` | PressQuote color tokens, fonts, theme, safe click, inputs |
 | `:core:database` | Room, DataStore, repositories, starter presets |
-| `:core:pdf` | Branded `PdfDocument` quotes and FileProvider sharing |
+| `:core:pdf` | Client PDF quotes and FileProvider sharing |
 | `:core:billing` | Play Billing wrapper and Free vs Pro entitlement |
 | `:core:analytics` | Firebase Analytics + Crashlytics with safe no-op startup |
 | `:feature:calculator` | Zero-login calculator with five print modes |
-| `:feature:quotes` | Quote builder, photo picker, job history |
+| `:feature:quotes` | Quote preview, photo picker, job history |
 | `:feature:recipes` | Saved recipes and material presets |
-| `:feature:paywall` | Organic Pro paywall, never shown on launch |
+| `:feature:paywall` | Dark Pro paywall, never shown on launch |
 
 ## Requirements
 
@@ -29,8 +31,7 @@ Native Android MVP for print-shop cost estimating, branded PDF quotes, saved rec
 ## Build and test
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew :core:common:test
+./gradlew testDebugUnitTest :core:common:test
 ./gradlew :app:assembleDebug
 ```
 
@@ -49,8 +50,8 @@ Until then, analytics and crash reporting stay disabled and the app continues to
 
 Create these subscription products in Play Console:
 
-- `printcost_pro_yearly` — $49.99/year anchor
-- `printcost_pro_monthly` — monthly option
+- `printcost_pro_yearly` — $49.99/year
+- `printcost_pro_monthly` — $5.99/month
 
 The paywall is shown only for Pro outputs: custom PDF branding, a 6th saved job, or gang-sheet batch export.
 

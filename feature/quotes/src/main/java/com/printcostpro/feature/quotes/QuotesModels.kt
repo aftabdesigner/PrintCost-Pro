@@ -30,6 +30,8 @@ data class QuoteEditorUiState(
     val isPro: Boolean = false,
     val isExporting: Boolean = false,
     val error: String? = null,
+    val paper: String = "A4",
+    val showEditor: Boolean = true,
 )
 
 sealed interface QuotesEvent {

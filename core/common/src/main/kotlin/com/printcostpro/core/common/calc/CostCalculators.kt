@@ -80,9 +80,10 @@ object DtfDtgCalculator {
         val transfer = PricingMath.positiveOrZero(inputs.transferOrInkCost)
         val film = PricingMath.positiveOrZero(inputs.filmPowderCost)
         val overhead = PricingMath.positiveOrZero(inputs.overheadPerUnit)
-        val base = garment + transfer + film + labor + overhead
-        val unitCost = PricingMath.applyWaste(base, inputs.wastePercent)
-        val wasteAmount = unitCost - base
+        val materials = garment + transfer + film
+        val wastedMaterials = PricingMath.applyWaste(materials, inputs.wastePercent)
+        val wasteAmount = wastedMaterials - materials
+        val unitCost = wastedMaterials + labor + overhead
         return PricingMath.complete(
             unitCost = unitCost,
             quantity = inputs.quantity,
@@ -112,8 +113,7 @@ object EmbroideryCalculator {
         val thread = PricingMath.positiveOrZero(inputs.threadBackingCost)
         val garment = PricingMath.positiveOrZero(inputs.garmentCost)
         val labor = PricingMath.positiveOrZero(inputs.laborCost)
-        val base = stitchCost + digitizing + thread + garment + labor
-        val unitCost = PricingMath.applyWaste(base, inputs.wastePercent)
+        val unitCost = stitchCost + digitizing + thread + garment + labor
         return PricingMath.complete(
             unitCost = unitCost,
             quantity = inputs.quantity,
@@ -125,7 +125,6 @@ object EmbroideryCalculator {
                 CostLineItem("Thread / backing", thread),
                 CostLineItem("Garment", garment),
                 CostLineItem("Labor", labor),
-                CostLineItem("Waste", unitCost - base),
             ),
         )
     }
@@ -138,8 +137,9 @@ object SublimationCalculator {
             PricingMath.positiveOrZero(inputs.laborRatePerHour)
         val blank = PricingMath.positiveOrZero(inputs.blankCost)
         val paper = PricingMath.positiveOrZero(inputs.paperInkTapeCost)
-        val base = blank + paper + labor
-        val unitCost = PricingMath.applyWaste(base, inputs.wastePercent)
+        val materials = blank + paper
+        val wastedMaterials = PricingMath.applyWaste(materials, inputs.wastePercent)
+        val unitCost = wastedMaterials + labor
         return PricingMath.complete(
             unitCost = unitCost,
             quantity = inputs.quantity,
@@ -149,7 +149,7 @@ object SublimationCalculator {
                 CostLineItem("Blank", blank),
                 CostLineItem("Paper / ink / tape", paper),
                 CostLineItem("Press labor", labor),
-                CostLineItem("Waste", unitCost - base),
+                CostLineItem("Waste", wastedMaterials - materials),
             ),
         )
     }
@@ -166,8 +166,9 @@ object ScreenPrintCalculator {
         val ink = colors * PricingMath.positiveOrZero(inputs.inkCostPerColor)
         val garment = PricingMath.positiveOrZero(inputs.garmentCost)
         val labor = PricingMath.positiveOrZero(inputs.laborCost)
-        val base = garment + setup + ink + labor
-        val unitCost = PricingMath.applyWaste(base, inputs.wastePercent)
+        val materials = garment + ink
+        val wastedMaterials = PricingMath.applyWaste(materials, inputs.wastePercent)
+        val unitCost = wastedMaterials + labor + setup
         return PricingMath.complete(
             unitCost = unitCost,
             quantity = inputs.quantity,
@@ -178,7 +179,7 @@ object ScreenPrintCalculator {
                 CostLineItem("Screens / setup (amortized)", setup),
                 CostLineItem("Ink ($colors colors)", ink),
                 CostLineItem("Labor", labor),
-                CostLineItem("Waste", unitCost - base),
+                CostLineItem("Waste", wastedMaterials - materials),
             ),
         )
     }
@@ -240,6 +241,12 @@ object GangSheetCalculator {
             extraLabel = "Designs per sheet",
             extraValue = "${best.count} (${best.columns} × ${best.rows}${if (useRotated) ", rotated" else ""})",
         )
+        val spare = (best.count * sheetsNeeded - qty).coerceAtLeast(0)
+        val coverage = if (sheetW > 0.0 && sheetH > 0.0) {
+            100.0 * best.count * designW * designH / (sheetW * sheetH)
+        } else {
+            0.0
+        }
         return GangSheetResult(
             designsPerSheet = best.count,
             rotated = useRotated,
@@ -247,6 +254,9 @@ object GangSheetCalculator {
             rows = best.rows,
             sheetsNeeded = sheetsNeeded,
             costPerDesign = costPerDesign,
+            spareSlots = spare,
+            rotationGain = (fitRotated.count - fitNormal.count).coerceAtLeast(0),
+            coveragePercent = coverage,
             breakdown = breakdown,
         )
     }

@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -136,27 +138,51 @@ fun QuoteEditorScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Quote Builder", style = MaterialTheme.typography.headlineMedium)
-        TextFieldLine("Customer name", state.customerName, { v -> onUpdate { it.copy(customerName = v) } })
-        TextFieldLine("Customer contact", state.customerContact, { v -> onUpdate { it.copy(customerContact = v) } })
-        NumericField("Tax %", state.taxPercent, { v -> onUpdate { it.copy(taxPercent = v) } }, suffix = "%")
-        TextFieldLine("Notes", state.notes, { v -> onUpdate { it.copy(notes = v) } }, singleLine = false)
-        OutlinedButton(
-            onClick = {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-        ) { Text(if (state.photoUri == null) "Add design photo" else "Change design photo") }
-        val photo = state.photoUri
-        if (photo != null) {
-            AsyncImage(model = photo, contentDescription = "Design photo", modifier = Modifier.fillMaxWidth())
+        Text("Quote preview", style = MaterialTheme.typography.headlineMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onUpdate { it.copy(paper = "A4") } }) { Text(if (state.paper == "A4") "A4 ✓" else "A4") }
+            OutlinedButton(onClick = { onUpdate { it.copy(paper = "Letter") } }) { Text(if (state.paper == "Letter") "US Letter ✓" else "US Letter") }
         }
-        Text("Qty ${state.quantity}  •  ${CurrencyFormatter.format(state.suggestedPrice, state.currencySymbol)}")
-        PrimaryAction(if (state.isExporting) "Creating PDF…" else "Export / Share PDF", onExport, enabled = !state.isExporting)
-        if (!state.isPro) {
-            Text(
-                "Free PDFs include a small PrintCost footer. Pro unlocks shop branding.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+        if (state.showEditor) {
+            TextFieldLine("Customer name", state.customerName, { v -> onUpdate { it.copy(customerName = v) } })
+            TextFieldLine("Customer contact", state.customerContact, { v -> onUpdate { it.copy(customerContact = v) } })
+            NumericField("Tax %", state.taxPercent, { v -> onUpdate { it.copy(taxPercent = v) } }, suffix = "%")
+            TextFieldLine("Notes", state.notes, { v -> onUpdate { it.copy(notes = v) } }, singleLine = false)
+            OutlinedButton(
+                onClick = {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            ) { Text(if (state.photoUri == null) "Add design proof" else "Change design proof") }
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(8.dp),
+        ) {
+            Text(if (state.isPro) "Your shop" else "PressQuote", style = MaterialTheme.typography.titleLarge)
+            Text("QUOTE", style = MaterialTheme.typography.headlineMedium)
+            Text("Bill to  ${state.customerName.ifBlank { "Valued Customer" }}")
+            Text("${state.mode.name.replace('_', ' ')}  × ${state.quantity}")
+            val tax = state.suggestedPrice * ((state.taxPercent.toDoubleOrNull() ?: 0.0) / 100.0)
+            Text("Subtotal  ${CurrencyFormatter.format(state.suggestedPrice, state.currencySymbol)}")
+            Text("Tax  ${CurrencyFormatter.format(tax, state.currencySymbol)}")
+            Text("TOTAL  ${CurrencyFormatter.format(state.suggestedPrice + tax, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge)
+            val photo = state.photoUri
+            if (photo != null) {
+                AsyncImage(model = photo, contentDescription = "Design proof", modifier = Modifier.fillMaxWidth())
+            }
+            Text("Tap to enlarge. Costs and profit stay private.", style = MaterialTheme.typography.bodyMedium)
+            if (!state.isPro) {
+                Text("Created with PressQuote", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onUpdate { it.copy(showEditor = !state.showEditor) } }, modifier = Modifier.weight(1f)) {
+                Text(if (state.showEditor) "Preview" else "Edit")
+            }
+            Box(Modifier.weight(1.4f)) {
+                PrimaryAction(if (state.isExporting) "Creating PDF…" else "Save & share PDF", onExport, enabled = !state.isExporting)
+            }
         }
     }
 }
