@@ -1,6 +1,7 @@
 package com.printcostpro.core.common.quote
 
 import com.printcostpro.core.common.calc.PricingMath
+import java.math.RoundingMode
 import kotlin.math.max
 
 data class QuoteAmounts(
@@ -18,21 +19,23 @@ object QuoteMath {
         discount: Double,
         discountIsPercent: Boolean,
     ): QuoteAmounts {
-        val safeSub = max(0.0, subtotal)
+        val safeSub = PricingMath.decimal(max(0.0, subtotal))
         val rawDiscount = if (discountIsPercent) {
-            safeSub * max(0.0, discount) / 100.0
+            safeSub.multiply(PricingMath.decimal(max(0.0, discount)))
+                .divide(PricingMath.decimal(100), 8, RoundingMode.HALF_UP)
         } else {
-            max(0.0, discount)
+            PricingMath.decimal(max(0.0, discount))
         }
-        val applied = minOf(rawDiscount, safeSub)
-        val base = PricingMath.roundMoney(safeSub - applied)
-        val tax = PricingMath.roundMoney(base * max(0.0, taxPercent) / 100.0)
+        val applied = rawDiscount.min(safeSub)
+        val base = safeSub.subtract(applied)
+        val tax = base.multiply(PricingMath.decimal(max(0.0, taxPercent)))
+            .divide(PricingMath.decimal(100), 8, RoundingMode.HALF_UP)
         return QuoteAmounts(
-            subtotal = PricingMath.roundMoney(safeSub),
-            discount = PricingMath.roundMoney(applied),
-            base = base,
-            tax = tax,
-            total = PricingMath.roundMoney(base + tax),
+            subtotal = PricingMath.roundMoney(safeSub.toDouble()),
+            discount = PricingMath.roundMoney(applied.toDouble()),
+            base = PricingMath.roundMoney(base.toDouble()),
+            tax = PricingMath.roundMoney(tax.toDouble()),
+            total = PricingMath.roundMoney(base.add(tax).toDouble()),
         )
     }
 

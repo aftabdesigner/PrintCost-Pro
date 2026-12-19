@@ -59,23 +59,15 @@ class CalculatorViewModel @Inject constructor(
                 Triple(currency, units == UnitSystem.CENTIMETERS, pro)
             }.collect { (currency, cm, pro) ->
                 _uiState.update {
+                    val currencyChanged = it.pricedCurrency.isNotBlank() && it.pricedCurrency != currency.code && it.result.isValid
                     it.copy(
                         currencyCode = currency.code,
                         currencySymbol = currency.symbol,
                         useCentimeters = cm,
                         isPro = pro,
+                        ratesNeedReview = it.ratesNeedReview || currencyChanged,
                     )
                 }
-                recalculate()
-            }
-        }
-        viewModelScope.launch {
-            val preferred = preferences.preferredMode.first()
-            val mode = PrintMode.entries.firstOrNull { it.name == preferred } ?: PrintMode.DTF_DTG
-            val recipeId = savedStateHandle.get<Long>("recipeId") ?: -1L
-            val starterMode = savedStateHandle.get<String>("mode")
-            if (recipeId <= 0L && starterMode.isNullOrBlank()) {
-                _uiState.update { starterState(mode, it) }
                 recalculate()
             }
         }
@@ -88,7 +80,7 @@ class CalculatorViewModel @Inject constructor(
             _uiState.update { starterState(mode, it) }
             recalculate()
         } else {
-            recalculate()
+            viewModelScope.launch { loadWorkingJob() }
         }
     }
 
@@ -110,10 +102,33 @@ class CalculatorViewModel @Inject constructor(
     fun update(transform: (CalculatorUiState) -> CalculatorUiState) {
         _uiState.update(transform)
         recalculate()
+        persistWorkingJob()
     }
 
-    fun saveRecipe() {
+    private fun persistWorkingJob() {
         val state = _uiState.value
+        viewModelScope.launch {
+            preferences.setWorkingJobJson(
+                JobJson.encodeWorking(
+                    WorkingJob(
+                        mode = state.mode.name,
+                        name = state.recipeName.ifBlank { "Custom job" },
+                        label = state.jobLabel,
+                        currencyCode = state.pricedCurrency.ifBlank { state.currencyCode },
+                        payload = state.toRecipePayload(),
+                        calculated = state.result.isValid,
+                    ),
+                ),
+            )
+        }
+    }
+
+    fun saveRecipe(updateExisting: Boolean = false) {
+        val state = _uiState.value
+        if (state.ratesNeedReview) {
+            emit(CalculatorEvent.Message("Review the existing rates after the currency change."))
+            return
+        }
         if (!state.result.isValid) {
             emit(CalculatorEvent.Message(state.result.errorMessage ?: "Fix the inputs before saving."))
             return
@@ -124,6 +139,7 @@ class CalculatorViewModel @Inject constructor(
                 val name = state.recipeName.ifBlank { "${state.mode.name.replace('_', ' ')} recipe" }
                 recipeRepository.save(
                     CostRecipe(
+                        id = if (updateExisting) state.sourceRecipeId else 0L,
                         name = name,
                         mode = state.mode,
                         payloadJson = json.encodeToString(state.toRecipePayload()),
@@ -164,6 +180,10 @@ class CalculatorViewModel @Inject constructor(
     fun createQuote() {
         val state = _uiState.value
         val result = state.result
+        if (state.ratesNeedReview) {
+            emit(CalculatorEvent.Message("Review the existing rates after the currency change."))
+            return
+        }
         if (!result.isValid) {
             emit(CalculatorEvent.Message(result.errorMessage ?: "Complete the calculation first."))
             return
@@ -190,9 +210,34 @@ class CalculatorViewModel @Inject constructor(
         val recipe = recipeRepository.get(id) ?: return
         val payload = runCatching { json.decodeFromString<RecipePayload>(recipe.payloadJson) }.getOrNull()
         if (payload != null) {
-            _uiState.update { payload.applyTo(it).copy(mode = recipe.mode, recipeName = recipe.name) }
+            _uiState.update {
+                payload.applyTo(it).copy(
+                    mode = recipe.mode,
+                    recipeName = recipe.name,
+                    jobLabel = "CUSTOMIZE A COPY",
+                    sourceRecipeId = recipe.id,
+                )
+            }
         }
         recalculate()
+    }
+
+    private suspend fun loadWorkingJob() {
+        val job = JobJson.decodeWorking(preferences.workingJobJson.first()) ?: return
+        val mode = PrintMode.entries.firstOrNull { it.name == job.mode } ?: PrintMode.DTF_DTG
+        _uiState.update {
+            job.payload.applyTo(it).copy(
+                mode = mode,
+                recipeName = job.name,
+                jobLabel = job.label,
+                pricedCurrency = job.currencyCode,
+            )
+        }
+        recalculate()
+    }
+
+    fun markRatesReviewed() {
+        _uiState.update { it.copy(ratesNeedReview = false) }
     }
 
     private fun recalculate() {

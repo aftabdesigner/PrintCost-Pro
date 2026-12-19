@@ -27,8 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,6 +97,7 @@ import com.printcostpro.core.designsystem.theme.pressQuotePalette
 fun CalculatorRoute(
     onCreateQuote: (QuoteDraft) -> Unit,
     onOpenPaywall: (String) -> Unit,
+    onNewJob: () -> Unit = {},
     viewModel: CalculatorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -124,8 +125,11 @@ fun CalculatorRoute(
             onUpdate = viewModel::update,
             onStep = viewModel::stepQuantity,
             onReset = viewModel::resetStarter,
-            onSaveRecipe = viewModel::saveRecipe,
+            onSaveRecipe = { viewModel.saveRecipe(false) },
             onCreateQuote = viewModel::createQuote,
+            onNewJob = onNewJob,
+            onUpdateRecipe = { viewModel.saveRecipe(true) },
+            onReviewRates = viewModel::markRatesReviewed,
             batchCsv = viewModel::batchCsv,
         )
     }
@@ -142,6 +146,9 @@ fun CalculatorScreen(
     onReset: () -> Unit,
     onSaveRecipe: () -> Unit,
     onCreateQuote: () -> Unit,
+    onNewJob: () -> Unit = {},
+    onUpdateRecipe: () -> Unit = {},
+    onReviewRates: () -> Unit = {},
     batchCsv: () -> String? = { null },
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -186,7 +193,7 @@ fun CalculatorScreen(
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
             )
-            IconButton(onClick = onReset) { Icon(Icons.Outlined.Refresh, contentDescription = "Reset") }
+            IconButton(onClick = onNewJob) { Icon(Icons.Outlined.Add, contentDescription = "New job") }
             IconButton(onClick = { onUpdate { it.copy(showGuide = true) } }) {
                 Icon(Icons.Outlined.HelpOutline, contentDescription = "Help")
             }
@@ -208,6 +215,11 @@ fun CalculatorScreen(
                         .heightIn(min = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Image(
+                        painter = painterResource(artworkFor(mode)),
+                        contentDescription = modeLabel(mode),
+                        modifier = Modifier.size(28.dp),
+                    )
                     Text(modeLabel(mode), color = if (selected) palette.accent else palette.mut, style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -237,11 +249,11 @@ fun CalculatorScreen(
                         .padding(16.dp),
                 ) {
                     Column(Modifier.padding(bottom = 4.dp, end = 96.dp)) {
-                        Text("STARTER RECIPE", style = MaterialTheme.typography.labelLarge, color = Color(0xFF323932))
+                        Text(state.jobLabel, style = MaterialTheme.typography.labelLarge, color = Color(0xFF323932))
                         Text(state.recipeName.ifBlank { starterName(state.mode) }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF111413))
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            "Change recipe",
+                            "Change recipe ▾",
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(Color(0xE8FFFFFF))
@@ -310,12 +322,19 @@ fun CalculatorScreen(
                     )
                 }
             }
-            item(key = "result", contentType = "result") {
-                ResultCard(state, symbol)
-            }
-            if (state.mode == PrintMode.GANG_SHEET && state.gang != null && state.result.isValid) {
-                item(key = "gang", contentType = "gang") {
-                    GangLayoutCard(state)
+            if (state.ratesNeedReview) {
+                item(key = "currency-review", contentType = "review") {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(palette.warn)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Currency changed. Amounts were not converted. Review these rates before saving or sharing.")
+                        OutlinedButton(onClick = onReviewRates) { Text("I reviewed these rates") }
+                    }
                 }
             }
             item(key = "quick", contentType = "quick") {
@@ -336,6 +355,14 @@ fun CalculatorScreen(
                         modifier = Modifier.weight(1f),
                         onClick = { onUpdate { it.copy(showPricing = true) } },
                     )
+                }
+            }
+            item(key = "result", contentType = "result") {
+                ResultCard(state, symbol)
+            }
+            if (state.mode == PrintMode.GANG_SHEET && state.gang != null && state.result.isValid) {
+                item(key = "gang", contentType = "gang") {
+                    GangLayoutCard(state)
                 }
             }
             if (state.mode == PrintMode.GANG_SHEET) {
@@ -375,7 +402,14 @@ fun CalculatorScreen(
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = !state.isSaving,
                 shape = RoundedCornerShape(10.dp),
-            ) { Text("Save recipe") }
+            ) { Text(if (state.sourceRecipeId > 0L) "Save as new" else "Save recipe") }
+            if (state.sourceRecipeId > 0L) {
+                OutlinedButton(
+                    onClick = onUpdateRecipe,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                ) { Text("Update") }
+            }
             Box(Modifier.weight(1.4f)) {
                 PrimaryAction("Create quote →", onCreateQuote)
             }

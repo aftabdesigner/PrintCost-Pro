@@ -6,6 +6,24 @@ import kotlinx.serialization.Serializable
 data object SplashRoute
 
 @Serializable
+data object JobChoicesRoute
+
+@Serializable
+data object PrintMethodsRoute
+
+@Serializable
+data object CustomJobRoute
+
+@Serializable
+data object TemplatesRoute
+
+@Serializable
+data class TemplateReviewRoute(val mode: String)
+
+@Serializable
+data object TourRoute
+
+@Serializable
 data object CalculatorRoute
 
 @Serializable

@@ -51,6 +51,10 @@ data class CalculatorUiState(
     val showPricing: Boolean = false,
     val showRecipes: Boolean = false,
     val showGuide: Boolean = false,
+    val jobLabel: String = "SAMPLE JOB",
+    val sourceRecipeId: Long = 0L,
+    val pricedCurrency: String = "USD",
+    val ratesNeedReview: Boolean = false,
 )
 
 sealed interface CalculatorEvent {

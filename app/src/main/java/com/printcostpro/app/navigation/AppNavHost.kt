@@ -52,7 +52,8 @@ fun AppNavHost() {
     val palette = pressQuotePalette()
     val reduced = rememberReducedMotion()
     val showBar = destination?.hierarchy?.any {
-        it.hasRoute<CalculatorRoute>() ||
+        it.hasRoute<JobChoicesRoute>() ||
+            it.hasRoute<CalculatorRoute>() ||
             it.hasRoute<CalculatorRecipeRoute>() ||
             it.hasRoute<CalculatorStarterRoute>() ||
             it.hasRoute<QuotesRoute>() ||
@@ -67,8 +68,10 @@ fun AppNavHost() {
             if (showBar) {
                 NavigationBar(containerColor = palette.paper) {
                     PressQuoteNavItem(
-                        selected = destination?.hasRoute<CalculatorRoute>() == true,
-                        onClick = { navController.navigate(CalculatorRoute) { launchSingleTop = true } },
+                        selected = destination?.hasRoute<JobChoicesRoute>() == true ||
+                            destination?.hasRoute<CalculatorRoute>() == true ||
+                            destination?.hasRoute<CalculatorRecipeRoute>() == true,
+                        onClick = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.Calculate,
                         label = "Calculator",
                     )
@@ -116,9 +119,62 @@ fun AppNavHost() {
             composable<SplashRoute> {
                 SplashScreenRoute(
                     onFinished = {
-                        navController.navigate(CalculatorRoute) {
+                        navController.navigate(JobChoicesRoute) {
                             popUpTo(SplashRoute) { inclusive = true }
                         }
+                    },
+                )
+            }
+            composable<JobChoicesRoute> {
+                com.printcostpro.feature.calculator.JobChoicesRoute(
+                    onCustomJob = { navController.navigate(PrintMethodsRoute) },
+                    onTemplates = { navController.navigate(TemplatesRoute) },
+                    onRecipes = { navController.navigate(RecipesRoute) { launchSingleTop = true } },
+                    onResume = { navController.navigate(CalculatorRoute) },
+                    onLanguage = { navController.navigate(LanguageRoute) },
+                    onTour = { navController.navigate(TourRoute) },
+                    onCurrency = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                )
+            }
+            composable<PrintMethodsRoute> {
+                com.printcostpro.feature.calculator.PrintMethodRoute(
+                    onBack = { navController.popBackStack() },
+                    onPick = { navController.navigate(CustomJobRoute) },
+                    onCurrency = { navController.navigate(SettingsRoute) },
+                )
+            }
+            composable<CustomJobRoute> {
+                com.printcostpro.feature.calculator.CustomJobRoute(
+                    onBack = { navController.popBackStack() },
+                    onHelp = { navController.navigate(TourRoute) },
+                    onChangeMethod = { navController.navigate(PrintMethodsRoute) },
+                    onCalculated = { navController.navigate(CalculatorRoute) },
+                )
+            }
+            composable<TemplatesRoute> {
+                com.printcostpro.feature.calculator.TemplatesRoute(
+                    onBack = { navController.popBackStack() },
+                    onReview = { mode -> navController.navigate(TemplateReviewRoute(mode.name)) },
+                )
+            }
+            composable<TemplateReviewRoute> { entry ->
+                val route = entry.toRoute<TemplateReviewRoute>()
+                val mode = com.printcostpro.core.common.model.PrintMode.entries.firstOrNull { it.name == route.mode }
+                    ?: com.printcostpro.core.common.model.PrintMode.DTF_DTG
+                com.printcostpro.feature.calculator.TemplateReviewRoute(
+                    mode = mode,
+                    onBack = { navController.popBackStack() },
+                    onUse = { navController.navigate(CalculatorRoute) },
+                )
+            }
+            composable<TourRoute> {
+                val viewModel: com.printcostpro.app.splash.SplashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                com.printcostpro.app.splash.OnboardingScreen(
+                    index = state.introIndex,
+                    onSkip = { navController.popBackStack() },
+                    onContinue = {
+                        if (state.introIndex >= 2) navController.popBackStack() else viewModel.nextIntro()
                     },
                 )
             }
@@ -137,6 +193,7 @@ fun AppNavHost() {
                         )
                     },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                    onNewJob = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                 )
             }
             composable<CalculatorRecipeRoute> { entry ->
@@ -155,6 +212,7 @@ fun AppNavHost() {
                         )
                     },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                    onNewJob = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                 )
                 route.recipeId
             }
@@ -189,7 +247,7 @@ fun AppNavHost() {
             composable<RecipesRoute> {
                 RecipesScreen(
                     onApplyRecipe = { id -> navController.navigate(CalculatorRecipeRoute(id)) },
-                    onApplyStarter = { mode -> navController.navigate(CalculatorStarterRoute(mode)) },
+                    onApplyStarter = { mode -> navController.navigate(TemplateReviewRoute(mode)) },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
                 )
             }

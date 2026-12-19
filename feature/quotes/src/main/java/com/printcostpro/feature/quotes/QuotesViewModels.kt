@@ -221,7 +221,7 @@ class QuoteEditorViewModel @Inject constructor(
         _uiState.update { it.copy(showPreview = true, error = null) }
     }
 
-    fun exportPdf(save: Boolean = true) {
+    fun exportPdf(save: Boolean = true, share: Boolean = true) {
         viewModelScope.launch {
             analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_CLICK)
             val state = _uiState.value
@@ -252,7 +252,7 @@ class QuoteEditorViewModel @Inject constructor(
                     quantity = state.quantity,
                     unitCost = state.unitCost,
                     totalCost = state.totalCost,
-                    suggestedPrice = amounts.total,
+                    suggestedPrice = state.suggestedPrice,
                     taxPercent = state.taxPercent.toDoubleOrNull() ?: 0.0,
                     discount = state.discount.toDoubleOrNull() ?: 0.0,
                     discountIsPercent = state.discountIsPercent,
@@ -278,7 +278,11 @@ class QuoteEditorViewModel @Inject constructor(
                     onSuccess = { uri ->
                         analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_SUCCESS)
                         preferences.setDraftJson(null)
-                        eventsChannel.send(QuotesEvent.SharePdf(uri.toString()))
+                        if (share) {
+                            eventsChannel.send(QuotesEvent.SharePdf(uri.toString()))
+                        } else {
+                            eventsChannel.send(QuotesEvent.Message("PDF saved. Sharing is a separate step."))
+                        }
                     },
                     onFailure = { err ->
                         analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_FAIL)

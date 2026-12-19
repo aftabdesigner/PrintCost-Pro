@@ -64,6 +64,18 @@ class AppPreferences @Inject constructor(
         prefs[DRAFT_JSON]
     }
 
+    val workingJobJson: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[WORKING_JOB_JSON]
+    }
+
+    val customJobJson: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[CUSTOM_JOB_JSON]
+    }
+
+    val pricedCurrency: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[PRICED_CURRENCY]
+    }
+
     suspend fun setCurrency(code: String, symbol: String) = withContext(ioDispatcher) {
         dataStore.edit { prefs ->
             prefs[CURRENCY_CODE] = code.ifBlank { "USD" }
@@ -128,6 +140,24 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun setWorkingJobJson(json: String?) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            if (json.isNullOrBlank()) prefs.remove(WORKING_JOB_JSON) else prefs[WORKING_JOB_JSON] = json
+        }
+    }
+
+    suspend fun setCustomJobJson(json: String?) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            if (json.isNullOrBlank()) prefs.remove(CUSTOM_JOB_JSON) else prefs[CUSTOM_JOB_JSON] = json
+        }
+    }
+
+    suspend fun setPricedCurrency(code: String?) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            if (code.isNullOrBlank()) prefs.remove(PRICED_CURRENCY) else prefs[PRICED_CURRENCY] = code
+        }
+    }
+
     private companion object {
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
@@ -140,5 +170,8 @@ class AppPreferences @Inject constructor(
         val THEME = stringPreferencesKey("theme")
         val QUOTE_SERIAL = intPreferencesKey("quote_serial")
         val DRAFT_JSON = stringPreferencesKey("draft_json")
+        val WORKING_JOB_JSON = stringPreferencesKey("working_job_json")
+        val CUSTOM_JOB_JSON = stringPreferencesKey("custom_job_json")
+        val PRICED_CURRENCY = stringPreferencesKey("priced_currency")
     }
 }

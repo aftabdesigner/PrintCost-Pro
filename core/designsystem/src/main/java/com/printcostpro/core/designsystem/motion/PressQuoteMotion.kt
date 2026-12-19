@@ -190,6 +190,28 @@ fun Modifier.priceStamp(key: Any): Modifier {
 }
 
 @Composable
+fun Modifier.methodEnter(index: Int): Modifier {
+    val reduced = rememberReducedMotion()
+    val progress = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(index, reduced) {
+        if (reduced) {
+            progress.snapTo(1f)
+        } else {
+            progress.snapTo(0f)
+            progress.animateTo(
+                1f,
+                tween(340, delayMillis = index * 45, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+    return graphicsLayer {
+        val t = progress.value
+        alpha = t
+        translationY = (1f - t) * 12f
+    }
+}
+
+@Composable
 fun Modifier.tileEnter(index: Int): Modifier {
     val reduced = rememberReducedMotion()
     val progress = remember { Animatable(if (reduced) 1f else 0f) }

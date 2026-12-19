@@ -40,4 +40,12 @@ class QuoteMathTest {
     fun quoteNumber_usesPrefixAndSerial() {
         assertThat(QuoteMath.nextQuoteNumber("Q", 42)).isEqualTo("Q-2026-0042")
     }
+
+    @Test
+    fun guideDiscountAndTax_areExactCents() {
+        val amounts = QuoteMath.amounts(150.0, 5.0, 10.0, true)
+        assertThat(amounts.discount).isEqualTo(15.00)
+        assertThat(amounts.tax).isEqualTo(6.75)
+        assertThat(amounts.total).isEqualTo(141.75)
+    }
 }

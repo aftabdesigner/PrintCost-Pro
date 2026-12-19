@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
@@ -242,6 +243,7 @@ fun QuoteEditorRoute(
             onUpdate = viewModel::update,
             onPreview = viewModel::preview,
             onExport = { viewModel.exportPdf(true) },
+            onDownload = { viewModel.exportPdf(save = true, share = false) },
             onExportWithoutSaving = { viewModel.exportPdf(false) },
             onOpenPaywall = onOpenPaywall,
         )
@@ -255,6 +257,7 @@ fun QuoteEditorScreen(
     onUpdate: ((QuoteEditorUiState) -> QuoteEditorUiState) -> Unit,
     onPreview: () -> Unit,
     onExport: () -> Unit,
+    onDownload: () -> Unit = {},
     onExportWithoutSaving: () -> Unit,
     onOpenPaywall: (String) -> Unit,
 ) {
@@ -360,6 +363,9 @@ fun QuoteEditorScreen(
             Box(Modifier.weight(1.4f)) {
                 PrimaryAction(if (state.isExporting) "Creating PDF…" else "Save & share PDF", onExport, enabled = !state.isExporting)
             }
+        }
+        OutlinedButton(onClick = onDownload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Download PDF")
         }
         if (!state.isPro) {
             OutlinedButton(onClick = onExportWithoutSaving, modifier = Modifier.fillMaxWidth()) {

@@ -103,6 +103,8 @@ data class SplashUiState(
     val ready: Boolean = false,
 )
 
+private var splashConsumed = false
+
 @HiltViewModel
 class SplashViewModel @Inject constructor(
     private val analytics: FirebaseLogUtils,
@@ -114,26 +116,12 @@ class SplashViewModel @Inject constructor(
     init {
         analytics.logEvent(AnalyticsEvents.SPLASH_VIEW)
         viewModelScope.launch {
-            val returning = withTimeoutOrNull(4_000L) { preferences.firstRunComplete.first() } ?: false
-            delay(1100)
+            val warmReturn = splashConsumed
+            delay(if (warmReturn) 0L else 960L)
+            splashConsumed = true
             analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
-            if (returning) {
-                _uiState.value = SplashUiState(step = FirstRunStep.DONE, ready = true)
-            } else {
-                _uiState.value = _uiState.value.copy(step = FirstRunStep.LANGUAGE)
-            }
-        }
-        viewModelScope.launch {
-            delay(4_000L)
-            if (_uiState.value.step == FirstRunStep.SPLASH) {
-                analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
-                val returning = preferences.firstRunComplete.first()
-                _uiState.value = if (returning) {
-                    SplashUiState(step = FirstRunStep.DONE, ready = true)
-                } else {
-                    _uiState.value.copy(step = FirstRunStep.LANGUAGE)
-                }
-            }
+            preferences.setFirstRunComplete(true)
+            _uiState.value = SplashUiState(step = FirstRunStep.DONE, ready = true)
         }
     }
 
@@ -356,7 +344,7 @@ fun LanguageScreen(
 }
 
 @Composable
-private fun OnboardingScreen(
+fun OnboardingScreen(
     index: Int,
     onSkip: () -> Unit,
     onContinue: () -> Unit,

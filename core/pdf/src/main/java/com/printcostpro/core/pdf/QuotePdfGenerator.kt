@@ -111,14 +111,26 @@ class QuotePdfGenerator @Inject constructor(
             canvas.drawText("Unit price ${money(unitPrice, symbol)}", 40f, y, mutedPaint)
             y += 16f
 
-            val tax = request.job.suggestedPrice * (request.job.taxPercent / 100.0)
-            val grand = request.job.suggestedPrice + tax
+            val amounts = com.printcostpro.core.common.quote.QuoteMath.amounts(
+                subtotal = request.job.suggestedPrice,
+                taxPercent = request.job.taxPercent,
+                discount = request.job.discount,
+                discountIsPercent = request.job.discountIsPercent,
+            )
             y += 8f
+            canvas.drawText("Subtotal", 40f, y, bodyPaint)
+            canvas.drawText(money(amounts.subtotal, symbol), 400f, y, bodyPaint)
+            y += 16f
+            if (amounts.discount > 0.0) {
+                canvas.drawText("Discount", 40f, y, bodyPaint)
+                canvas.drawText(money(amounts.discount, symbol), 400f, y, bodyPaint)
+                y += 16f
+            }
             canvas.drawText("Tax (${"%.2f".format(request.job.taxPercent)}%)", 40f, y, bodyPaint)
-            canvas.drawText(money(tax, symbol), 400f, y, bodyPaint)
+            canvas.drawText(money(amounts.tax, symbol), 400f, y, bodyPaint)
             y += 20f
             canvas.drawText("Amount due", 40f, y, titlePaint.apply { textSize = 14f })
-            canvas.drawText(money(grand, symbol), 400f, y, titlePaint)
+            canvas.drawText(money(amounts.total, symbol), 400f, y, titlePaint)
             y += 28f
 
             val photo = bitmapDecodeHelper.decodeSampled(context, request.job.photoUri, 220, 220)
