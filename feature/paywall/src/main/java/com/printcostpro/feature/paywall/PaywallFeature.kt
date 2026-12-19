@@ -56,6 +56,9 @@ data class PaywallUiState(
     val isPro: Boolean = false,
     val yearlySelected: Boolean = true,
     val error: String? = null,
+    val success: Boolean = false,
+    val restoreEmpty: Boolean = false,
+    val manage: Boolean = false,
 )
 
 @HiltViewModel
@@ -95,7 +98,10 @@ class PaywallViewModel @Inject constructor(
     }
 
     fun restore() {
-        viewModelScope.launch { billingService.restorePurchases() }
+        viewModelScope.launch {
+            val restored = billingService.restorePurchases()
+            _uiState.value = _uiState.value.copy(restoreEmpty = !restored, success = restored)
+        }
     }
 }
 
@@ -108,7 +114,7 @@ fun PaywallRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(reason) { viewModel.setReason(reason) }
-    LaunchedEffect(state.isPro) { if (state.isPro) onClose() }
+    LaunchedEffect(state.isPro) { if (state.isPro && reason != "manage") viewModel.selectYearly(state.yearlySelected) }
     PaywallScreen(
         state = state,
         onSelectYearly = viewModel::selectYearly,
@@ -139,6 +145,7 @@ fun PaywallScreen(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.titleLarge)
+        Text(reasonCopy(state.reason), color = Color.White, style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onClose) { Text("Close", color = Color.White) }
         }
         Box(
@@ -191,6 +198,18 @@ fun PaywallScreen(
         Text("Manage renewal in Google Play.", color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
         val error = state.error
         if (error != null) Text(error, color = Color(0xFFFF95AC))
+        if (state.restoreEmpty) {
+            Text("No active plan found", color = Color.White)
+            Text("Explore Pro without losing your saved work.", color = Color(0xFFC3C7BD))
+        }
+        if (state.success || state.isPro) {
+            Text("Pro is ready", color = AcidLime, style = MaterialTheme.typography.headlineMedium)
+            Text("Unlimited saves and branded quotes", color = Color.White)
+        }
+        if (state.reason == "manage") {
+            Text("Manage Pro access", color = Color.White)
+            Text("Free limits apply to new saves.", color = Color(0xFFC3C7BD))
+        }
         Spacer(Modifier.height(12.dp))
     }
 }

@@ -134,6 +134,26 @@ class CalculatorViewModel @Inject constructor(
         }
     }
 
+    fun batchCsv(): String? {
+        val state = _uiState.value
+        val gang = state.gang ?: return null
+        if (!state.result.isValid) return null
+        return com.printcostpro.core.common.calc.BatchCosting.csv(
+            listOf(
+                com.printcostpro.core.common.calc.BatchRun(
+                    designWidth = state.designWidth.toDoubleOrNull() ?: 0.0,
+                    designHeight = state.designHeight.toDoubleOrNull() ?: 0.0,
+                    quantity = state.result.quantity,
+                    rotated = gang.rotated,
+                    sheets = gang.sheetsNeeded,
+                    spare = gang.spareSlots,
+                    cost = state.result.totalCost,
+                    price = state.result.suggestedPrice,
+                ),
+            ),
+        )
+    }
+
     fun createQuote() {
         val state = _uiState.value
         val result = state.result

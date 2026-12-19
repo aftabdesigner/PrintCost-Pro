@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -126,15 +127,37 @@ fun AppNavHost() {
                 route.recipeId
             }
             composable<QuotesRoute> {
-                QuotesScreen(onOpenQuote = { id -> navController.navigate(QuoteEditorRoute(quoteId = id)) })
+                QuotesScreen(
+                    onOpenQuote = { id -> navController.navigate(QuoteEditorRoute(quoteId = id)) },
+                    onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                )
             }
             composable<QuoteEditorRoute> {
                 QuoteEditorScreen(onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) })
             }
             composable<RecipesRoute> {
-                RecipesScreen(onApplyRecipe = { id -> navController.navigate(CalculatorRecipeRoute(id)) })
+                RecipesScreen(
+                    onApplyRecipe = { id -> navController.navigate(CalculatorRecipeRoute(id)) },
+                    onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                )
             }
-            composable<SettingsRoute> { SettingsRoute() }
+            composable<SettingsRoute> {
+                SettingsRoute(
+                    onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                    onOpenLanguage = { navController.navigate(LanguageRoute) },
+                )
+            }
+            composable<LanguageRoute> {
+                val viewModel: com.printcostpro.app.splash.SplashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                com.printcostpro.app.splash.LanguageScreen(
+                    state = state.copy(language = state.language),
+                    onQuery = viewModel::setLanguageQuery,
+                    onSelect = viewModel::setLanguage,
+                    onContinue = { navController.popBackStack() },
+                    onSkip = { navController.popBackStack() },
+                )
+            }
             composable<PaywallRoute> { entry ->
                 val route = entry.toRoute<PaywallRoute>()
                 PaywallScreen(reason = route.reason, onClose = { navController.popBackStack() })

@@ -18,7 +18,7 @@ import com.printcostpro.core.database.entity.ShopProfileEntity
         MaterialPresetEntity::class,
         ShopProfileEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class PrintCostDatabase : RoomDatabase() {

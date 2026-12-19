@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,8 +40,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.printcostpro.core.analytics.AnalyticsEvents
 import com.printcostpro.core.analytics.FirebaseLogUtils
+import com.printcostpro.core.common.locale.LocaleCatalog
 import com.printcostpro.core.common.model.PrintMode
 import com.printcostpro.core.common.model.UnitSystem
+import com.printcostpro.core.designsystem.component.TextFieldLine
 import com.printcostpro.core.database.prefs.AppPreferences
 import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.PrimaryAction
@@ -59,7 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
-enum class FirstRunStep { SPLASH, INTRO, SETUP, DONE }
+enum class FirstRunStep { SPLASH, LANGUAGE, INTRO, SETUP, DONE }
 
 @Immutable
 data class SplashUiState(
@@ -67,7 +71,11 @@ data class SplashUiState(
     val introIndex: Int = 0,
     val method: PrintMode = PrintMode.DTF_DTG,
     val currencyCode: String = "USD",
+    val currencySymbol: String = "$",
     val unitSystem: UnitSystem = UnitSystem.INCHES,
+    val language: String = "en",
+    val languageQuery: String = "",
+    val showRegion: Boolean = false,
     val ready: Boolean = false,
 )
 
@@ -88,7 +96,7 @@ class SplashViewModel @Inject constructor(
             if (returning) {
                 _uiState.value = SplashUiState(step = FirstRunStep.DONE, ready = true)
             } else {
-                _uiState.value = _uiState.value.copy(step = FirstRunStep.INTRO)
+                _uiState.value = _uiState.value.copy(step = FirstRunStep.LANGUAGE)
             }
         }
         viewModelScope.launch {
@@ -99,13 +107,34 @@ class SplashViewModel @Inject constructor(
                 _uiState.value = if (returning) {
                     SplashUiState(step = FirstRunStep.DONE, ready = true)
                 } else {
-                    _uiState.value.copy(step = FirstRunStep.INTRO)
+                    _uiState.value.copy(step = FirstRunStep.LANGUAGE)
                 }
             }
         }
     }
 
     fun skip() = finish()
+
+    fun setLanguage(code: String) {
+        _uiState.value = _uiState.value.copy(language = code)
+        viewModelScope.launch { preferences.setLanguage(code) }
+    }
+
+    fun setLanguageQuery(query: String) {
+        _uiState.value = _uiState.value.copy(languageQuery = query)
+    }
+
+    fun continueFromLanguage() {
+        _uiState.value = _uiState.value.copy(step = FirstRunStep.INTRO, languageQuery = "")
+    }
+
+    fun toggleRegion(show: Boolean) {
+        _uiState.value = _uiState.value.copy(showRegion = show)
+    }
+
+    fun setCurrency(code: String, symbol: String) {
+        _uiState.value = _uiState.value.copy(currencyCode = code, currencySymbol = symbol)
+    }
 
     fun nextIntro() {
         val next = _uiState.value.introIndex + 1
@@ -128,7 +157,8 @@ class SplashViewModel @Inject constructor(
         viewModelScope.launch {
             preferences.setPreferredMode(_uiState.value.method.name)
             preferences.setUnitSystem(_uiState.value.unitSystem)
-            preferences.setCurrency(_uiState.value.currencyCode, "$")
+            preferences.setCurrency(_uiState.value.currencyCode, _uiState.value.currencySymbol)
+            preferences.setLanguage(_uiState.value.language)
             preferences.setFirstRunComplete(true)
             _uiState.value = _uiState.value.copy(step = FirstRunStep.DONE, ready = true)
         }
@@ -146,6 +176,13 @@ fun SplashRoute(
     }
     when (state.step) {
         FirstRunStep.SPLASH -> SplashScreen()
+        FirstRunStep.LANGUAGE -> LanguageScreen(
+            state = state,
+            onQuery = viewModel::setLanguageQuery,
+            onSelect = viewModel::setLanguage,
+            onContinue = viewModel::continueFromLanguage,
+            onSkip = viewModel::skip,
+        )
         FirstRunStep.INTRO -> OnboardingScreen(
             index = state.introIndex,
             onSkip = viewModel::skip,
@@ -156,6 +193,8 @@ fun SplashRoute(
             onSkip = viewModel::skip,
             onMethod = viewModel::setMethod,
             onUnits = viewModel::setUnits,
+            onCurrency = viewModel::setCurrency,
+            onToggleRegion = viewModel::toggleRegion,
             onStart = viewModel::finish,
         )
         FirstRunStep.DONE -> SplashScreen()
@@ -179,6 +218,62 @@ fun SplashScreen() {
         Spacer(Modifier.height(16.dp))
         Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
         Text("Cost it. Quote it. Print it.", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+fun LanguageScreen(
+    state: SplashUiState,
+    onQuery: (String) -> Unit,
+    onSelect: (String) -> Unit,
+    onContinue: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    val palette = pressQuotePalette()
+    val items = LocaleCatalog.search(state.languageQuery)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .padding(20.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onSkip) { Text(LocaleCatalog.t(state.language, "Skip"), color = palette.accent) }
+        }
+        Text(LocaleCatalog.t(state.language, "Choose your language"), style = MaterialTheme.typography.headlineMedium)
+        Text("21 languages · Partial translations", color = palette.mut)
+        TextFieldLine("Search languages", state.languageQuery, onQuery)
+        if (items.isEmpty()) {
+            Text("No languages found. Try a different name.", color = palette.mut, modifier = Modifier.padding(top = 16.dp))
+        }
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(items.size, key = { items[it].code }) { index ->
+                val locale = items[index]
+                val selected = state.language == locale.code
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(if (selected) palette.tone else palette.paper)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(locale.flag, style = MaterialTheme.typography.headlineMedium)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(locale.nativeName, style = MaterialTheme.typography.titleMedium)
+                        Text(locale.englishName, color = palette.mut)
+                    }
+                    TextButton(onClick = { onSelect(locale.code) }) {
+                        Text(if (selected) "Selected" else "Choose")
+                    }
+                }
+            }
+        }
+        PrimaryAction(LocaleCatalog.t(state.language, "Continue"), onContinue)
     }
 }
 
@@ -248,6 +343,8 @@ private fun ShopSetupScreen(
     onSkip: () -> Unit,
     onMethod: (PrintMode) -> Unit,
     onUnits: (UnitSystem) -> Unit,
+    onCurrency: (String, String) -> Unit,
+    onToggleRegion: (Boolean) -> Unit,
     onStart: () -> Unit,
 ) {
     val palette = pressQuotePalette()
@@ -300,11 +397,19 @@ private fun ShopSetupScreen(
             }
         }
         Text("Currency & units", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.unitSystem == UnitSystem.INCHES, onClick = { onUnits(UnitSystem.INCHES) }, label = { Text("Inches (in)") })
-            FilterChip(selected = state.unitSystem == UnitSystem.CENTIMETERS, onClick = { onUnits(UnitSystem.CENTIMETERS) }, label = { Text("Centimeters (cm)") })
+        TextButton(onClick = { onToggleRegion(true) }) {
+            Text("Set local pricing and dimensions  ·  ${state.currencyCode} · ${if (state.unitSystem == UnitSystem.INCHES) "in" else "cm"}")
         }
-        Text("${state.currencyCode} · ${if (state.unitSystem == UnitSystem.INCHES) "in" else "cm"}", color = palette.mut)
+        if (state.showRegion) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = state.unitSystem == UnitSystem.INCHES, onClick = { onUnits(UnitSystem.INCHES) }, label = { Text("Inches (in)") })
+                FilterChip(selected = state.unitSystem == UnitSystem.CENTIMETERS, onClick = { onUnits(UnitSystem.CENTIMETERS) }, label = { Text("Centimeters (cm)") })
+            }
+            TextFieldLine("Currency code", state.currencyCode, { onCurrency(it.uppercase(), state.currencySymbol) })
+            TextFieldLine("Symbol", state.currencySymbol, { onCurrency(state.currencyCode, it) })
+            Text("Prices are relabeled. Dimensions are converted.", color = palette.mut)
+            TextButton(onClick = { onToggleRegion(false) }) { Text("Apply settings") }
+        }
         Text("No account needed. Works offline.", color = palette.mut)
         PrimaryAction("Start calculating →", onStart)
     }

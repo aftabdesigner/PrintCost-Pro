@@ -48,6 +48,22 @@ class AppPreferences @Inject constructor(
         prefs[PREFERRED_MODE] ?: "DTF_DTG"
     }
 
+    val language: Flow<String> = dataStore.data.map { prefs ->
+        prefs[LANGUAGE] ?: "en"
+    }
+
+    val theme: Flow<String> = dataStore.data.map { prefs ->
+        prefs[THEME] ?: "System"
+    }
+
+    val quoteSerial: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[QUOTE_SERIAL] ?: 1
+    }
+
+    val draftJson: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[DRAFT_JSON]
+    }
+
     suspend fun setCurrency(code: String, symbol: String) = withContext(ioDispatcher) {
         dataStore.edit { prefs ->
             prefs[CURRENCY_CODE] = code.ifBlank { "USD" }
@@ -85,6 +101,33 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    suspend fun setLanguage(code: String) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[LANGUAGE] = code.ifBlank { "en" }
+        }
+    }
+
+    suspend fun setTheme(theme: String) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[THEME] = theme.ifBlank { "System" }
+        }
+    }
+
+    suspend fun nextQuoteSerial(): Int = withContext(ioDispatcher) {
+        var next = 1
+        dataStore.edit { prefs ->
+            next = (prefs[QUOTE_SERIAL] ?: 1)
+            prefs[QUOTE_SERIAL] = next + 1
+        }
+        next
+    }
+
+    suspend fun setDraftJson(json: String?) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            if (json.isNullOrBlank()) prefs.remove(DRAFT_JSON) else prefs[DRAFT_JSON] = json
+        }
+    }
+
     private companion object {
         val CURRENCY_CODE = stringPreferencesKey("currency_code")
         val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
@@ -93,5 +136,9 @@ class AppPreferences @Inject constructor(
         val FREE_JOB_COUNTER = intPreferencesKey("free_job_counter")
         val FIRST_RUN_COMPLETE = booleanPreferencesKey("first_run_complete")
         val PREFERRED_MODE = stringPreferencesKey("preferred_mode")
+        val LANGUAGE = stringPreferencesKey("language")
+        val THEME = stringPreferencesKey("theme")
+        val QUOTE_SERIAL = intPreferencesKey("quote_serial")
+        val DRAFT_JSON = stringPreferencesKey("draft_json")
     }
 }

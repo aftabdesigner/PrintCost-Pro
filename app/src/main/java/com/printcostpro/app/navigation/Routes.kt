@@ -32,4 +32,7 @@ data object RecipesRoute
 data object SettingsRoute
 
 @Serializable
+data object LanguageRoute
+
+@Serializable
 data class PaywallRoute(val reason: String = "general")

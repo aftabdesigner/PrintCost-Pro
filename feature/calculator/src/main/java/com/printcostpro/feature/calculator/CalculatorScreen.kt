@@ -102,6 +102,7 @@ fun CalculatorRoute(
             onReset = viewModel::resetStarter,
             onSaveRecipe = viewModel::saveRecipe,
             onCreateQuote = viewModel::createQuote,
+            batchCsv = viewModel::batchCsv,
         )
     }
 }
@@ -117,7 +118,9 @@ fun CalculatorScreen(
     onReset: () -> Unit,
     onSaveRecipe: () -> Unit,
     onCreateQuote: () -> Unit,
+    batchCsv: () -> String? = { null },
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val palette = pressQuotePalette()
     val symbol = state.currencySymbol
     val unitLabel = if (state.useCentimeters) "cm" else "in"
@@ -276,7 +279,20 @@ fun CalculatorScreen(
             if (state.mode == PrintMode.GANG_SHEET) {
                 item(key = "batch", contentType = "batch") {
                     OutlinedButton(
-                        onClick = onCreateQuote,
+                        onClick = {
+                            if (!state.isPro) {
+                                onCreateQuote()
+                            } else {
+                                val csv = batchCsv()
+                                if (csv != null) {
+                                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/csv"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, csv)
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(send, "Export CSV"))
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp),
                     ) { Text("Batch costing & export") }
@@ -371,9 +387,20 @@ private fun ResultCard(state: CalculatorUiState, symbol: String) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!result.isValid) {
+            if (!result.isValid) {
             Text(result.errorMessage ?: "Check your inputs", color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text(
+                when {
+                    result.errorMessage?.contains("Margin") == true -> "Margin must be below 100%."
+                    result.errorMessage?.contains("fit") == true -> "Design exceeds printable sheet area. Check sizes and spacing."
+                    else -> "Enter a valid, non-negative amount."
+                },
+                color = Color(0xFFFF95AC),
+            )
             return
+        }
+        if (result.grossProfit <= 0.0) {
+            Text("Zero profit. Raise the selling price or lower costs.", color = Color(0xFFFFD28A))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
@@ -519,6 +546,8 @@ private fun CostSheet(
                 NumericField("Digitizing fee", state.digitizingFee, { v -> onUpdate { it.copy(digitizingFee = v) } }, suffix = state.currencySymbol)
                 NumericField("Thread & backing", state.threadBacking, { v -> onUpdate { it.copy(threadBacking = v) } }, suffix = state.currencySymbol)
                 NumericField("Labor", state.embroideryLabor, { v -> onUpdate { it.copy(embroideryLabor = v) } }, suffix = state.currencySymbol)
+                val setup = (state.digitizingFee.toDoubleOrNull() ?: 0.0) / (state.quantity.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                Text("Setup per piece   ${CurrencyFormatter.format(setup, state.currencySymbol)}")
             }
             PrintMode.SUBLIMATION -> {
                 NumericField("Blank", state.blankCost, { v -> onUpdate { it.copy(blankCost = v) } }, suffix = state.currencySymbol)
@@ -534,6 +563,8 @@ private fun CostSheet(
                 NumericField("Setup total", state.screensSetupFee, { v -> onUpdate { it.copy(screensSetupFee = v) } }, suffix = state.currencySymbol)
                 NumericField("Labor", state.screenLabor, { v -> onUpdate { it.copy(screenLabor = v) } }, suffix = state.currencySymbol)
                 NumericField("Waste / misprints", state.wastePercent, { v -> onUpdate { it.copy(wastePercent = v) } }, suffix = "%")
+                val setup = (state.screensSetupFee.toDoubleOrNull() ?: 0.0) / (state.quantity.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+                Text("Setup per piece   ${CurrencyFormatter.format(setup, state.currencySymbol)}")
             }
             PrintMode.GANG_SHEET -> {
                 NumericField("Sheet width", state.sheetWidth, { v -> onUpdate { it.copy(sheetWidth = v) } }, suffix = unitLabel)

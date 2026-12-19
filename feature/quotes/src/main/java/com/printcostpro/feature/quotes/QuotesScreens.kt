@@ -7,14 +7,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -35,7 +39,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import com.printcostpro.core.common.calc.CurrencyFormatter
+import com.printcostpro.core.common.model.PrintMode
 import com.printcostpro.core.common.model.QuoteJob
+import com.printcostpro.core.common.model.QuoteStage
 import com.printcostpro.core.designsystem.component.EmptyState
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PrimaryAction
@@ -45,29 +51,116 @@ import com.printcostpro.core.pdf.QuoteShareHelper
 @Composable
 fun QuotesRoute(
     onOpenQuote: (Long) -> Unit,
+    onOpenPaywall: (String) -> Unit,
     viewModel: QuotesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    QuotesScreen(state = state, onQuery = viewModel::onQuery, onOpenQuote = onOpenQuote, onDelete = viewModel::delete)
+    QuotesScreen(
+        state = state,
+        onQuery = viewModel::onQuery,
+        onFilter = viewModel::onFilter,
+        onClear = viewModel::clearFilters,
+        onOpenQuote = onOpenQuote,
+        onActions = viewModel::showActions,
+        onAskDelete = viewModel::askDelete,
+        onDelete = viewModel::delete,
+        onDuplicate = viewModel::duplicate,
+        onStage = viewModel::setStage,
+        onDiscardDraft = viewModel::discardDraft,
+        onOpenPaywall = onOpenPaywall,
+    )
 }
 
 @Composable
 fun QuotesScreen(
     state: QuotesUiState,
     onQuery: (String) -> Unit,
+    onFilter: (PrintMode?) -> Unit,
+    onClear: () -> Unit,
     onOpenQuote: (Long) -> Unit,
+    onActions: (Long?) -> Unit,
+    onAskDelete: (Long?) -> Unit,
     onDelete: (Long) -> Unit,
+    onDuplicate: (QuoteJob) -> Unit,
+    onStage: (QuoteJob, QuoteStage) -> Unit,
+    onDiscardDraft: () -> Unit,
+    onOpenPaywall: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Job History", style = MaterialTheme.typography.headlineMedium)
-        TextFieldLine("Search customer or notes", state.query, onQuery)
-        if (state.quotes.isEmpty()) {
-            EmptyState("No quotes yet", "Create a quote from the calculator to see it here.")
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.quotes, key = { it.id }, contentType = { "quote" }) { job ->
-                    QuoteRow(job, state.currencySymbol, onOpenQuote, onDelete)
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Quotes", style = MaterialTheme.typography.headlineMedium)
+        TextFieldLine("Search by customer or quote number", state.query, onQuery)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "all", contentType = "filter") {
+                FilterChip(selected = state.methodFilter == null, onClick = { onFilter(null) }, label = { Text("All") })
+            }
+            items(PrintMode.entries, key = { it.name }, contentType = { "filter" }) { mode ->
+                FilterChip(
+                    selected = state.methodFilter == mode,
+                    onClick = { onFilter(mode) },
+                    label = { Text(mode.name.replace('_', ' ')) },
+                )
+            }
+        }
+        if (state.draftPresent) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Continue your draft?", style = MaterialTheme.typography.titleMedium)
+                    Text("Starting fresh clears the draft details. Saved quotes stay in your history.")
+                    OutlinedButton(onClick = onDiscardDraft) { Text("Start fresh") }
                 }
+            }
+        }
+        if (!state.isPro && state.quotes.size >= 5) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Free limit reached. Upgrade or delete an item.")
+                    OutlinedButton(onClick = { onOpenPaywall("unlimited_saved_jobs") }) { Text("Upgrade to Pro") }
+                }
+            }
+        }
+        when {
+            state.quotes.isEmpty() && state.query.isBlank() && state.methodFilter == null -> {
+                EmptyState("No quotes yet", "Your first saved quote will appear here.")
+            }
+            state.quotes.isEmpty() -> {
+                EmptyState("No matching quotes", "Try another name or print method.")
+                OutlinedButton(onClick = onClear) { Text("Clear filters") }
+            }
+            else -> {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.quotes, key = { it.id }, contentType = { "quote" }) { job ->
+                        QuoteRow(job, state, onOpenQuote, onActions, onStage)
+                    }
+                }
+            }
+        }
+    }
+    val actionsId = state.actionsForId
+    if (actionsId != null) {
+        val job = state.quotes.firstOrNull { it.id == actionsId }
+        if (job != null) {
+            Card(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Quote actions", style = MaterialTheme.typography.titleLarge)
+                    OutlinedButton(onClick = { onOpenQuote(job.id) }) { Text("Edit quote") }
+                    OutlinedButton(onClick = {
+                        if (!state.isPro && state.quotes.size >= 5) onOpenPaywall("unlimited_saved_jobs") else onDuplicate(job)
+                    }) { Text("Duplicate") }
+                    OutlinedButton(onClick = { onOpenQuote(job.id) }) { Text("Share PDF") }
+                    OutlinedButton(onClick = { onAskDelete(job.id) }) { Text("Delete") }
+                    OutlinedButton(onClick = { onActions(null) }) { Text("Cancel") }
+                }
+            }
+        }
+    }
+    val deleteId = state.pendingDeleteId
+    if (deleteId != null) {
+        Card(Modifier.padding(16.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Delete quote?", style = MaterialTheme.typography.titleLarge)
+                Text("This cannot be undone.")
+                OutlinedButton(onClick = { onDelete(deleteId) }) { Text("Delete") }
+                OutlinedButton(onClick = { onAskDelete(null) }) { Text("Cancel") }
             }
         }
     }
@@ -76,17 +169,28 @@ fun QuotesScreen(
 @Composable
 private fun QuoteRow(
     job: QuoteJob,
-    symbol: String,
+    state: QuotesUiState,
     onOpenQuote: (Long) -> Unit,
-    onDelete: (Long) -> Unit,
+    onActions: (Long?) -> Unit,
+    onStage: (QuoteJob, QuoteStage) -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(job.customerName.ifBlank { "Walk-in" }, style = MaterialTheme.typography.titleMedium)
-            Text("${job.mode.name.replace('_', ' ')}  •  qty ${job.quantity}")
-            Text(CurrencyFormatter.format(job.suggestedPrice, symbol), style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = { onOpenQuote(job.id) }) { Text("Open") }
-            OutlinedButton(onClick = { onDelete(job.id) }) { Text("Delete") }
+            Text(job.customerName.ifBlank { "Valued Customer" }, style = MaterialTheme.typography.titleMedium)
+            Text("${job.quoteNumber.ifBlank { "#${job.id}" }}  ·  ${job.mode.name.replace('_', ' ')}")
+            Text("${job.quantity} pcs")
+            Text(CurrencyFormatter.format(job.suggestedPrice, state.currencySymbol), style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                QuoteStage.entries.forEach { stage ->
+                    FilterChip(
+                        selected = job.stage == stage,
+                        onClick = { onStage(job, stage) },
+                        label = { Text(stage.label()) },
+                    )
+                }
+            }
+            OutlinedButton(onClick = { onOpenQuote(job.id) }) { Text("Preview") }
+            OutlinedButton(onClick = { onActions(job.id) }) { Text("Quote actions") }
         }
     }
 }
@@ -116,7 +220,10 @@ fun QuoteEditorRoute(
             state = state,
             contentPadding = padding,
             onUpdate = viewModel::update,
-            onExport = viewModel::exportPdf,
+            onPreview = viewModel::preview,
+            onExport = { viewModel.exportPdf(true) },
+            onExportWithoutSaving = { viewModel.exportPdf(false) },
+            onOpenPaywall = onOpenPaywall,
         )
     }
 }
@@ -126,62 +233,111 @@ fun QuoteEditorScreen(
     state: QuoteEditorUiState,
     contentPadding: PaddingValues,
     onUpdate: ((QuoteEditorUiState) -> QuoteEditorUiState) -> Unit,
+    onPreview: () -> Unit,
     onExport: () -> Unit,
+    onExportWithoutSaving: () -> Unit,
+    onOpenPaywall: (String) -> Unit,
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        onUpdate { it.copy(photoUri = uri?.toString()) }
+        if (uri == null) {
+            onUpdate { it.copy(imageError = true) }
+        } else {
+            onUpdate { it.copy(photoUri = uri.toString(), imageError = false) }
+        }
     }
+    val amounts = state.amounts()
     Column(
         Modifier
             .fillMaxSize()
             .padding(contentPadding)
-            .padding(16.dp),
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Quote preview", style = MaterialTheme.typography.headlineMedium)
+        Text(if (state.showPreview) "Quote preview" else "Create quote", style = MaterialTheme.typography.headlineMedium)
+        Text(state.quoteNumber.ifBlank { "Quote number" })
+        if (!state.showPreview) {
+            Text("Customer & item", style = MaterialTheme.typography.titleMedium)
+            TextFieldLine("Name", state.customerName, { v -> onUpdate { it.copy(customerName = v) } })
+            TextFieldLine("Phone", state.customerPhone, { v -> onUpdate { it.copy(customerPhone = v) } })
+            TextFieldLine("Email", state.customerEmail, { v -> onUpdate { it.copy(customerEmail = v) } })
+            TextFieldLine("Description", state.title, { v -> onUpdate { it.copy(title = v) } })
+            Text("Adjustments", style = MaterialTheme.typography.titleMedium)
+            NumericField("Tax %", state.taxPercent, { v -> onUpdate { it.copy(taxPercent = v) } }, suffix = "%")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !state.discountIsPercent, onClick = { onUpdate { it.copy(discountIsPercent = false) } }, label = { Text(state.currencySymbol) })
+                FilterChip(selected = state.discountIsPercent, onClick = { onUpdate { it.copy(discountIsPercent = true) } }, label = { Text("%") })
+            }
+            NumericField("Discount", state.discount, { v -> onUpdate { it.copy(discount = v) } })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("7", "14", "30").forEach { days ->
+                    FilterChip(
+                        selected = state.validityDays == days,
+                        onClick = { onUpdate { it.copy(validityDays = days) } },
+                        label = { Text("$days days") },
+                    )
+                }
+            }
+            TextFieldLine("Notes & payment terms", state.notes, { v -> onUpdate { it.copy(notes = v) } }, singleLine = false)
+            OutlinedButton(
+                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            ) { Text(if (state.photoUri == null) "Add design proof" else "Replace image") }
+            if (state.imageError) {
+                Text("Image unavailable. Try a JPEG or PNG file. You can also continue without artwork.")
+            }
+            OutlinedButton(
+                onClick = {
+                    if (!state.isPro) onOpenPaywall("custom_branding") else onUpdate { it.copy(showLogo = !state.showLogo) }
+                },
+            ) { Text(if (state.isPro) "Show shop logo" else "Remove app footer  ·  PRO") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onUpdate { it.copy(paper = "A4") } }) { Text(if (state.paper == "A4") "A4 ✓" else "A4") }
             OutlinedButton(onClick = { onUpdate { it.copy(paper = "Letter") } }) { Text(if (state.paper == "Letter") "US Letter ✓" else "US Letter") }
         }
-        if (state.showEditor) {
-            TextFieldLine("Customer name", state.customerName, { v -> onUpdate { it.copy(customerName = v) } })
-            TextFieldLine("Customer contact", state.customerContact, { v -> onUpdate { it.copy(customerContact = v) } })
-            NumericField("Tax %", state.taxPercent, { v -> onUpdate { it.copy(taxPercent = v) } }, suffix = "%")
-            TextFieldLine("Notes", state.notes, { v -> onUpdate { it.copy(notes = v) } }, singleLine = false)
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .padding(if (state.showZoom) 8.dp else 16.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(if (state.isPro) "Your shop" else "PressQuote", style = MaterialTheme.typography.titleLarge)
+                Text("QUOTE", style = MaterialTheme.typography.headlineMedium)
+                Text("Bill to  ${state.customerName.ifBlank { "Valued Customer" }}")
+                Text("${state.title.ifBlank { state.mode.name.replace('_', ' ') }}  × ${state.quantity}")
+                Text("Subtotal  ${CurrencyFormatter.format(amounts.subtotal, state.currencySymbol)}")
+                if (amounts.discount > 0) Text("Discount  ${CurrencyFormatter.format(amounts.discount, state.currencySymbol)}")
+                Text("Tax  ${CurrencyFormatter.format(amounts.tax, state.currencySymbol)}")
+                Text("TOTAL  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge)
+                val photo = state.photoUri
+                if (photo != null) {
+                    AsyncImage(model = photo, contentDescription = "Design proof", modifier = Modifier.fillMaxWidth())
+                }
+                Text("Tap to enlarge. Costs and profit stay private.")
+                if (!state.isPro) Text("Created with PressQuote")
+                OutlinedButton(onClick = { onUpdate { it.copy(showZoom = !state.showZoom) } }) {
+                    Text(if (state.showZoom) "Close document detail" else "Document detail")
+                }
+            }
+        }
+        val error = state.error
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+        Text("Quote total  ${CurrencyFormatter.format(amounts.total, state.currencySymbol)}")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    if (state.showPreview) onUpdate { it.copy(showPreview = false) } else onPreview()
                 },
-            ) { Text(if (state.photoUri == null) "Add design proof" else "Change design proof") }
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-        ) {
-            Text(if (state.isPro) "Your shop" else "PressQuote", style = MaterialTheme.typography.titleLarge)
-            Text("QUOTE", style = MaterialTheme.typography.headlineMedium)
-            Text("Bill to  ${state.customerName.ifBlank { "Valued Customer" }}")
-            Text("${state.mode.name.replace('_', ' ')}  × ${state.quantity}")
-            val tax = state.suggestedPrice * ((state.taxPercent.toDoubleOrNull() ?: 0.0) / 100.0)
-            Text("Subtotal  ${CurrencyFormatter.format(state.suggestedPrice, state.currencySymbol)}")
-            Text("Tax  ${CurrencyFormatter.format(tax, state.currencySymbol)}")
-            Text("TOTAL  ${CurrencyFormatter.format(state.suggestedPrice + tax, state.currencySymbol)}", style = MaterialTheme.typography.titleLarge)
-            val photo = state.photoUri
-            if (photo != null) {
-                AsyncImage(model = photo, contentDescription = "Design proof", modifier = Modifier.fillMaxWidth())
-            }
-            Text("Tap to enlarge. Costs and profit stay private.", style = MaterialTheme.typography.bodyMedium)
-            if (!state.isPro) {
-                Text("Created with PressQuote", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onUpdate { it.copy(showEditor = !state.showEditor) } }, modifier = Modifier.weight(1f)) {
-                Text(if (state.showEditor) "Preview" else "Edit")
-            }
+                modifier = Modifier.weight(1f),
+            ) { Text(if (state.showPreview) "Edit" else "Preview") }
             Box(Modifier.weight(1.4f)) {
                 PrimaryAction(if (state.isExporting) "Creating PDF…" else "Save & share PDF", onExport, enabled = !state.isExporting)
+            }
+        }
+        if (!state.isPro) {
+            OutlinedButton(onClick = onExportWithoutSaving, modifier = Modifier.fillMaxWidth()) {
+                Text("Export without saving")
             }
         }
     }

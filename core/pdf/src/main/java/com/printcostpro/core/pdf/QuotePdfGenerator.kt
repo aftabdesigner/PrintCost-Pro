@@ -23,6 +23,7 @@ data class PdfQuoteRequest(
     val currencySymbol: String,
     val isPro: Boolean,
     val lineItems: List<Pair<String, String>> = emptyList(),
+    val paper: String = "A4",
 )
 
 @Singleton
@@ -34,7 +35,8 @@ class QuotePdfGenerator @Inject constructor(
     suspend fun generate(request: PdfQuoteRequest): Result<Uri> = withContext(io) {
         try {
             val document = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+            val letter = request.paper.equals("Letter", ignoreCase = true)
+            val pageInfo = PdfDocument.PageInfo.Builder(if (letter) 612 else 595, if (letter) 792 else 842, 1).create()
             val page = document.startPage(pageInfo)
             val canvas = page.canvas
             val titlePaint = Paint().apply {

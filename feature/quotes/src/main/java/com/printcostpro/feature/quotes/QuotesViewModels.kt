@@ -8,6 +8,8 @@ import com.printcostpro.core.analytics.FirebaseLogUtils
 import com.printcostpro.core.billing.EntitlementRepository
 import com.printcostpro.core.common.model.PrintMode
 import com.printcostpro.core.common.model.QuoteJob
+import com.printcostpro.core.common.model.QuoteStage
+import com.printcostpro.core.common.quote.QuoteMath
 import com.printcostpro.core.database.prefs.AppPreferences
 import com.printcostpro.core.database.repo.QuoteRepository
 import com.printcostpro.core.database.repo.ShopProfileRepository
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -29,10 +32,12 @@ import javax.inject.Inject
 @HiltViewModel
 class QuotesViewModel @Inject constructor(
     private val quoteRepository: QuoteRepository,
-    preferences: AppPreferences,
+    private val preferences: AppPreferences,
     entitlements: EntitlementRepository,
 ) : ViewModel() {
     private val query = MutableStateFlow("")
+    private val filter = MutableStateFlow<PrintMode?>(null)
+    private val extras = MutableStateFlow(QuotesUiState())
     private val _uiState = MutableStateFlow(QuotesUiState())
     val uiState: StateFlow<QuotesUiState> = _uiState.asStateFlow()
 
@@ -44,12 +49,23 @@ class QuotesViewModel @Inject constructor(
                 preferences.currency,
                 entitlements.isPro,
                 query,
-            ) { quotes, currency, pro, q ->
-                QuotesUiState(
+                combine(filter, preferences.draftJson, extras) { method, draft, extra ->
+                    Triple(method, draft, extra)
+                },
+            ) { quotes, currency, pro, q, extra ->
+                val method = extra.first
+                val filtered = quotes.filter { job ->
+                    (method == null || job.mode == method) &&
+                        (q.isBlank() || listOf(job.customerName, job.quoteNumber, job.title, job.notes)
+                            .any { it.contains(q, ignoreCase = true) })
+                }
+                extra.third.copy(
                     query = q,
-                    quotes = quotes,
+                    quotes = filtered,
                     currencySymbol = currency.symbol,
                     isPro = pro,
+                    methodFilter = method,
+                    draftPresent = !extra.second.isNullOrBlank(),
                 )
             }.collect { _uiState.value = it }
         }
@@ -59,8 +75,52 @@ class QuotesViewModel @Inject constructor(
         query.value = value
     }
 
+    fun onFilter(mode: PrintMode?) {
+        filter.value = mode
+    }
+
+    fun clearFilters() {
+        query.value = ""
+        filter.value = null
+    }
+
+    fun showActions(id: Long?) {
+        extras.update { it.copy(actionsForId = id) }
+    }
+
+    fun askDelete(id: Long?) {
+        extras.update { it.copy(pendingDeleteId = id, actionsForId = null) }
+    }
+
     fun delete(id: Long) {
-        viewModelScope.launch { quoteRepository.delete(id) }
+        viewModelScope.launch {
+            quoteRepository.delete(id)
+            extras.update { it.copy(pendingDeleteId = null) }
+        }
+    }
+
+    fun duplicate(job: QuoteJob) {
+        viewModelScope.launch {
+            if (!uiState.value.isPro && quoteRepository.count() >= 5) return@launch
+            val serial = preferences.nextQuoteSerial()
+            quoteRepository.save(
+                job.copy(
+                    id = 0L,
+                    quoteNumber = QuoteMath.nextQuoteNumber("Q", serial),
+                    stage = QuoteStage.PREPARED,
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+            extras.update { it.copy(actionsForId = null) }
+        }
+    }
+
+    fun setStage(job: QuoteJob, stage: QuoteStage) {
+        viewModelScope.launch { quoteRepository.save(job.copy(stage = stage)) }
+    }
+
+    fun discardDraft() {
+        viewModelScope.launch { preferences.setDraftJson(null) }
     }
 }
 
@@ -70,7 +130,7 @@ class QuoteEditorViewModel @Inject constructor(
     private val shopProfileRepository: ShopProfileRepository,
     private val pdfGenerator: QuotePdfGenerator,
     private val analytics: FirebaseLogUtils,
-    preferences: AppPreferences,
+    private val preferences: AppPreferences,
     entitlements: EntitlementRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -94,14 +154,23 @@ class QuoteEditorViewModel @Inject constructor(
         val suggested = savedStateHandle.get<String>("suggestedPrice")?.toDoubleOrNull() ?: 0.0
         val breakdown = savedStateHandle.get<String>("breakdownJson") ?: "{}"
         viewModelScope.launch {
+            val shop = shopProfileRepository.get()
             if (quoteId > 0L) {
                 val existing = quoteRepository.get(quoteId)
                 if (existing != null) {
                     _uiState.update {
                         it.copy(
+                            quoteId = existing.id,
+                            quoteNumber = existing.quoteNumber,
                             customerName = existing.customerName,
                             customerContact = existing.customerContact,
+                            customerPhone = existing.customerPhone,
+                            customerEmail = existing.customerEmail,
+                            title = existing.title,
                             taxPercent = existing.taxPercent.toString(),
+                            discount = existing.discount.toString(),
+                            discountIsPercent = existing.discountIsPercent,
+                            validityDays = existing.validityDays.toString(),
                             notes = existing.notes,
                             photoUri = existing.photoUri,
                             mode = existing.mode,
@@ -110,18 +179,25 @@ class QuoteEditorViewModel @Inject constructor(
                             totalCost = existing.totalCost,
                             suggestedPrice = existing.suggestedPrice,
                             breakdownJson = existing.breakdownJson,
+                            paper = existing.paper,
                         )
                     }
                 }
             } else {
+                val serial = preferences.nextQuoteSerial()
                 _uiState.update {
                     it.copy(
+                        quoteNumber = QuoteMath.nextQuoteNumber(shop.quotePrefix, serial),
+                        taxPercent = shop.taxPercent.toString(),
+                        validityDays = shop.validityDays.toString(),
+                        notes = shop.notes,
                         mode = PrintMode.entries.firstOrNull { m -> m.name == mode } ?: PrintMode.DTF_DTG,
                         quantity = quantity,
                         unitCost = unitCost,
                         totalCost = totalCost,
                         suggestedPrice = suggested,
                         breakdownJson = breakdown,
+                        title = mode?.replace('_', ' ') ?: "Quote",
                     )
                 }
             }
@@ -130,56 +206,83 @@ class QuoteEditorViewModel @Inject constructor(
 
     fun update(transform: (QuoteEditorUiState) -> QuoteEditorUiState) {
         _uiState.update(transform)
+        viewModelScope.launch {
+            val state = _uiState.value
+            preferences.setDraftJson("${state.quoteNumber}|${state.customerName}|${state.suggestedPrice}")
+        }
     }
 
-    fun exportPdf() {
+    fun preview() {
+        val error = validate()
+        if (error != null) {
+            _uiState.update { it.copy(error = error) }
+            return
+        }
+        _uiState.update { it.copy(showPreview = true, error = null) }
+    }
+
+    fun exportPdf(save: Boolean = true) {
         viewModelScope.launch {
             analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_CLICK)
             val state = _uiState.value
-            if (!state.isPro && quoteRepository.count() >= 5) {
+            val error = validate()
+            if (error != null) {
+                _uiState.update { it.copy(error = error) }
+                return@launch
+            }
+            if (save && !state.isPro && state.quoteId <= 0L && quoteRepository.count() >= 5) {
                 eventsChannel.send(QuotesEvent.OpenPaywall("unlimited_saved_jobs"))
                 return@launch
             }
-            if (!state.isPro && state.photoUri != null) {
-                // Photo on quote is allowed; custom branding is Pro.
+            if (!state.isPro && state.showLogo) {
+                eventsChannel.send(QuotesEvent.OpenPaywall("custom_branding"))
             }
             _uiState.update { it.copy(isExporting = true, error = null) }
             try {
+                val amounts = state.amounts()
                 val job = QuoteJob(
+                    id = state.quoteId.coerceAtLeast(0L),
+                    quoteNumber = state.quoteNumber,
                     customerName = state.customerName,
-                    customerContact = state.customerContact,
+                    customerContact = state.customerContact.ifBlank { state.customerPhone },
+                    customerPhone = state.customerPhone,
+                    customerEmail = state.customerEmail,
+                    title = state.title,
                     mode = state.mode,
                     quantity = state.quantity,
                     unitCost = state.unitCost,
                     totalCost = state.totalCost,
-                    suggestedPrice = state.suggestedPrice,
+                    suggestedPrice = amounts.total,
                     taxPercent = state.taxPercent.toDoubleOrNull() ?: 0.0,
+                    discount = state.discount.toDoubleOrNull() ?: 0.0,
+                    discountIsPercent = state.discountIsPercent,
+                    validityDays = state.validityDays.toIntOrNull() ?: 14,
+                    paper = state.paper,
                     notes = state.notes,
                     photoUri = state.photoUri,
                     breakdownJson = state.breakdownJson,
                     createdAtEpochMs = System.currentTimeMillis(),
                 )
-                val id = quoteRepository.save(job)
+                val id = if (save) quoteRepository.save(job) else job.id
                 val shop = shopProfileRepository.get()
-                if (!state.isPro && (shop.logoUri != null || shop.shopName != "PressQuote Shop")) {
-                    eventsChannel.send(QuotesEvent.OpenPaywall("custom_branding"))
-                }
                 val result = pdfGenerator.generate(
                     PdfQuoteRequest(
                         job = job.copy(id = id),
                         shop = shop,
                         currencySymbol = state.currencySymbol,
                         isPro = state.isPro,
+                        paper = state.paper,
                     ),
                 )
                 result.fold(
                     onSuccess = { uri ->
                         analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_SUCCESS)
+                        preferences.setDraftJson(null)
                         eventsChannel.send(QuotesEvent.SharePdf(uri.toString()))
                     },
-                    onFailure = { error ->
+                    onFailure = { err ->
                         analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_FAIL)
-                        analytics.recordException(error, "quotes", "pdf_export")
+                        analytics.recordException(err, "quotes", "pdf_export")
                         eventsChannel.send(QuotesEvent.Message("Could not create the PDF."))
                     },
                 )
@@ -191,5 +294,16 @@ class QuoteEditorViewModel @Inject constructor(
                 _uiState.update { it.copy(isExporting = false) }
             }
         }
+    }
+
+    private fun validate(): String? {
+        val state = _uiState.value
+        val amounts = state.amounts()
+        return QuoteMath.validate(
+            taxPercent = state.taxPercent.toDoubleOrNull() ?: -1.0,
+            discount = state.discount.toDoubleOrNull() ?: -1.0,
+            discountIsPercent = state.discountIsPercent,
+            base = amounts.base,
+        )
     }
 }

@@ -30,8 +30,11 @@ data class ShopProfile(
     val phone: String = "",
     val email: String = "",
     val address: String = "",
+    val website: String = "",
     val logoUri: String? = null,
     val taxPercent: Double = 0.0,
+    val validityDays: Int = 14,
+    val quotePrefix: String = "Q",
     val notes: String = "",
 )
 
@@ -64,16 +67,32 @@ data class CostRecipe(
     val updatedAtEpochMs: Long,
 )
 
+enum class QuoteStage {
+    PREPARED,
+    SENT,
+    WON,
+    LOST,
+}
+
 data class QuoteJob(
     val id: Long = 0L,
+    val quoteNumber: String = "",
     val customerName: String,
     val customerContact: String,
+    val customerPhone: String = "",
+    val customerEmail: String = "",
+    val title: String = "",
     val mode: PrintMode,
     val quantity: Int,
     val unitCost: Double,
     val totalCost: Double,
     val suggestedPrice: Double,
     val taxPercent: Double,
+    val discount: Double = 0.0,
+    val discountIsPercent: Boolean = false,
+    val validityDays: Int = 14,
+    val paper: String = "A4",
+    val stage: QuoteStage = QuoteStage.PREPARED,
     val notes: String,
     val photoUri: String? = null,
     val breakdownJson: String,
