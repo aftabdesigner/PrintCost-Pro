@@ -168,13 +168,17 @@ fun AppNavHost() {
                 )
             }
             composable<TourRoute> {
-                val viewModel: com.printcostpro.app.splash.SplashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                val viewModel: com.printcostpro.app.splash.TourViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 com.printcostpro.app.splash.OnboardingScreen(
                     index = state.introIndex,
+                    language = state.language,
                     onSkip = { navController.popBackStack() },
                     onContinue = {
                         if (state.introIndex >= 2) navController.popBackStack() else viewModel.nextIntro()
+                    },
+                    onBack = {
+                        if (!viewModel.backIntro()) navController.popBackStack()
                     },
                 )
             }
@@ -258,14 +262,14 @@ fun AppNavHost() {
                 )
             }
             composable<LanguageRoute> {
-                val viewModel: com.printcostpro.app.splash.SplashViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+                val viewModel: com.printcostpro.app.splash.LanguageViewModel = androidx.hilt.navigation.compose.hiltViewModel()
                 val state by viewModel.uiState.collectAsStateWithLifecycle()
                 com.printcostpro.app.splash.LanguageScreen(
-                    state = state.copy(language = state.language),
+                    state = state,
+                    firstRun = false,
                     onQuery = viewModel::setLanguageQuery,
                     onSelect = viewModel::setLanguage,
                     onContinue = { navController.popBackStack() },
-                    onSkip = { navController.popBackStack() },
                 )
             }
             composable<PaywallRoute> { entry ->
