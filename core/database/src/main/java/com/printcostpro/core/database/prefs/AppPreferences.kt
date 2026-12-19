@@ -1,0 +1,75 @@
+package com.printcostpro.core.database.prefs
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.printcostpro.core.common.di.IoDispatcher
+import com.printcostpro.core.common.model.CurrencySettings
+import com.printcostpro.core.common.model.UnitSystem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AppPreferences @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+) {
+    val currency: Flow<CurrencySettings> = dataStore.data.map { prefs ->
+        CurrencySettings(
+            code = prefs[CURRENCY_CODE] ?: "USD",
+            symbol = prefs[CURRENCY_SYMBOL] ?: "$",
+        )
+    }
+
+    val unitSystem: Flow<UnitSystem> = dataStore.data.map { prefs ->
+        if (prefs[USE_CENTIMETERS] == true) UnitSystem.CENTIMETERS else UnitSystem.INCHES
+    }
+
+    val isProCached: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[PRO_ENTITLED] == true
+    }
+
+    val savedJobCountHint: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[FREE_JOB_COUNTER] ?: 0
+    }
+
+    suspend fun setCurrency(code: String, symbol: String) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[CURRENCY_CODE] = code.ifBlank { "USD" }
+            prefs[CURRENCY_SYMBOL] = symbol.ifBlank { "$" }
+        }
+    }
+
+    suspend fun setUnitSystem(system: UnitSystem) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[USE_CENTIMETERS] = system == UnitSystem.CENTIMETERS
+        }
+    }
+
+    suspend fun setProEntitled(entitled: Boolean) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[PRO_ENTITLED] = entitled
+        }
+    }
+
+    suspend fun setSavedJobCount(count: Int) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            prefs[FREE_JOB_COUNTER] = count.coerceAtLeast(0)
+        }
+    }
+
+    private companion object {
+        val CURRENCY_CODE = stringPreferencesKey("currency_code")
+        val CURRENCY_SYMBOL = stringPreferencesKey("currency_symbol")
+        val USE_CENTIMETERS = booleanPreferencesKey("use_centimeters")
+        val PRO_ENTITLED = booleanPreferencesKey("pro_entitled")
+        val FREE_JOB_COUNTER = intPreferencesKey("free_job_counter")
+    }
+}

@@ -1,0 +1,171 @@
+package com.printcostpro.core.pdf
+
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.core.content.FileProvider
+import com.printcostpro.core.common.di.IoDispatcher
+import com.printcostpro.core.common.model.QuoteJob
+import com.printcostpro.core.common.model.ShopProfile
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class PdfQuoteRequest(
+    val job: QuoteJob,
+    val shop: ShopProfile,
+    val currencySymbol: String,
+    val isPro: Boolean,
+    val lineItems: List<Pair<String, String>> = emptyList(),
+)
+
+@Singleton
+class QuotePdfGenerator @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val bitmapDecodeHelper: BitmapDecodeHelper,
+    @IoDispatcher private val io: CoroutineDispatcher,
+) {
+    suspend fun generate(request: PdfQuoteRequest): Result<Uri> = withContext(io) {
+        try {
+            val document = PdfDocument()
+            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+            val page = document.startPage(pageInfo)
+            val canvas = page.canvas
+            val titlePaint = Paint().apply {
+                textSize = 20f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                isAntiAlias = true
+            }
+            val bodyPaint = Paint().apply {
+                textSize = 12f
+                isAntiAlias = true
+            }
+            val mutedPaint = Paint().apply {
+                textSize = 10f
+                color = 0xFF555555.toInt()
+                isAntiAlias = true
+            }
+
+            var y = 48f
+            val branded = request.isPro
+            val headerName = if (branded) request.shop.shopName.ifBlank { "PrintCost Pro" } else "PrintCost Pro Quote"
+            canvas.drawText(headerName, 40f, y, titlePaint)
+            y += 22f
+            if (branded) {
+                listOf(
+                    request.shop.contactName,
+                    request.shop.phone,
+                    request.shop.email,
+                    request.shop.address,
+                ).filter { it.isNotBlank() }.forEach { line ->
+                    canvas.drawText(line, 40f, y, bodyPaint)
+                    y += 16f
+                }
+                val logo = bitmapDecodeHelper.decodeSampled(context, request.shop.logoUri, 96, 96)
+                if (logo != null) {
+                    canvas.drawBitmap(logo, 460f, 36f, null)
+                    logo.recycle()
+                }
+            } else {
+                canvas.drawText("Upgrade to Pro for custom shop branding on this quote.", 40f, y, mutedPaint)
+                y += 16f
+            }
+
+            y += 12f
+            canvas.drawText("Customer: ${request.job.customerName.ifBlank { "Walk-in" }}", 40f, y, bodyPaint)
+            y += 16f
+            if (request.job.customerContact.isNotBlank()) {
+                canvas.drawText("Contact: ${request.job.customerContact}", 40f, y, bodyPaint)
+                y += 16f
+            }
+            canvas.drawText("Method: ${request.job.mode.name.replace('_', ' ')}", 40f, y, bodyPaint)
+            y += 16f
+            canvas.drawText("Quantity: ${request.job.quantity}", 40f, y, bodyPaint)
+            y += 24f
+
+            canvas.drawText("Itemized breakdown", 40f, y, titlePaint.apply { textSize = 14f })
+            y += 20f
+            val symbol = request.currencySymbol.ifBlank { "$" }
+            val lines = request.lineItems.ifEmpty {
+                listOf(
+                    "Unit cost" to money(request.job.unitCost, symbol),
+                    "Total cost" to money(request.job.totalCost, symbol),
+                    "Suggested price" to money(request.job.suggestedPrice, symbol),
+                )
+            }
+            lines.forEach { (label, value) ->
+                canvas.drawText(label, 40f, y, bodyPaint)
+                canvas.drawText(value, 400f, y, bodyPaint)
+                y += 16f
+            }
+
+            val tax = request.job.suggestedPrice * (request.job.taxPercent / 100.0)
+            val grand = request.job.suggestedPrice + tax
+            y += 8f
+            canvas.drawText("Tax (${"%.2f".format(request.job.taxPercent)}%)", 40f, y, bodyPaint)
+            canvas.drawText(money(tax, symbol), 400f, y, bodyPaint)
+            y += 20f
+            canvas.drawText("Amount due", 40f, y, titlePaint.apply { textSize = 14f })
+            canvas.drawText(money(grand, symbol), 400f, y, titlePaint)
+            y += 28f
+
+            val photo = bitmapDecodeHelper.decodeSampled(context, request.job.photoUri, 220, 220)
+            if (photo != null) {
+                canvas.drawText("Design preview", 40f, y, bodyPaint)
+                y += 8f
+                canvas.drawBitmap(photo, 40f, y, null)
+                y += photo.height + 16f
+                photo.recycle()
+            }
+
+            if (request.job.notes.isNotBlank()) {
+                canvas.drawText("Notes", 40f, y, titlePaint.apply { textSize = 14f })
+                y += 18f
+                wrap(request.job.notes, 80).forEach { line ->
+                    canvas.drawText(line, 40f, y, bodyPaint)
+                    y += 14f
+                }
+            }
+
+            if (!branded) {
+                canvas.drawText(
+                    "Created with PrintCost Pro Free  •  Upgrade for a clean branded PDF",
+                    40f,
+                    800f,
+                    mutedPaint,
+                )
+            } else if (request.shop.notes.isNotBlank()) {
+                canvas.drawText(request.shop.notes.take(90), 40f, 800f, mutedPaint)
+            }
+
+            document.finishPage(page)
+            val dir = File(context.cacheDir, "quotes").apply { mkdirs() }
+            val file = File(dir, "quote_${request.job.id}_${System.currentTimeMillis()}.pdf")
+            FileOutputStream(file).use { out -> document.writeTo(out) }
+            document.close()
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            Result.success(uri)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun money(amount: Double, symbol: String): String {
+        return "$symbol${"%.2f".format(amount)}"
+    }
+
+    private fun wrap(text: String, width: Int): List<String> {
+        if (text.length <= width) return listOf(text)
+        return text.chunked(width)
+    }
+}
