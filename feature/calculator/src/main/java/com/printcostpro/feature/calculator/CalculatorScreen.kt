@@ -1,6 +1,5 @@
 package com.printcostpro.feature.calculator
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,13 +9,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,6 +34,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -44,9 +55,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -67,6 +75,16 @@ import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
+import com.printcostpro.core.designsystem.motion.levitateArtwork
+import com.printcostpro.core.designsystem.motion.motionDuration
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
+import com.printcostpro.core.designsystem.motion.priceStamp
+import com.printcostpro.core.designsystem.motion.productSwitch
+import com.printcostpro.core.designsystem.motion.rememberFillProgress
+import com.printcostpro.core.designsystem.motion.rememberReducedMotion
+import com.printcostpro.core.designsystem.motion.snapSelect
+import com.printcostpro.core.designsystem.motion.tileEnter
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
 import com.printcostpro.core.designsystem.theme.CobaltBrush
@@ -95,7 +113,10 @@ fun CalculatorRoute(
             }
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
         CalculatorScreen(
             state = state,
             contentPadding = padding,
@@ -130,16 +151,19 @@ fun CalculatorScreen(
     val artwork = artworkFor(state.mode)
     val gradient = ProductGradients[modeIndex(state.mode)]
 
+    val reduced = rememberReducedMotion()
     Column(
         Modifier
             .fillMaxSize()
             .background(palette.bg)
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .pressQuoteStatusBarsPadding()
+            .pageEnter(),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PressQuoteBrandMark(size = 35.dp)
@@ -167,6 +191,7 @@ fun CalculatorScreen(
                 Icon(Icons.Outlined.HelpOutline, contentDescription = "Help")
             }
         }
+        Spacer(Modifier.height(12.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -175,10 +200,11 @@ fun CalculatorScreen(
                 val selected = state.mode == mode
                 Column(
                     Modifier
+                        .snapSelect(selected)
                         .clip(RoundedCornerShape(13.dp))
                         .background(if (selected) palette.tone else Color.Transparent)
                         .clickable { onMode(mode) }
-                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                        .padding(horizontal = 12.dp, vertical = 12.dp)
                         .heightIn(min = 48.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -186,8 +212,17 @@ fun CalculatorScreen(
                 }
             }
         }
-        LazyColumn(
+        AnimatedContent(
+            targetState = state.mode,
             modifier = Modifier.weight(1f),
+            transitionSpec = {
+                val ms = motionDuration(reduced, 360)
+                (fadeIn(tween(ms)) + slideInHorizontally(tween(ms)) { it / 10 }) togetherWith fadeOut(tween(ms / 2))
+            },
+            label = "modeBody",
+        ) { _ ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -195,22 +230,22 @@ fun CalculatorScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(138.dp)
+                        .height(156.dp)
                         .clip(RoundedCornerShape(13.dp))
                         .background(Brush.linearGradient(gradient))
                         .clickable { onUpdate { it.copy(showRecipes = true) } }
                         .padding(16.dp),
                 ) {
-                    Column {
+                    Column(Modifier.padding(bottom = 4.dp, end = 96.dp)) {
                         Text("STARTER RECIPE", style = MaterialTheme.typography.labelLarge, color = Color(0xFF323932))
                         Text(state.recipeName.ifBlank { starterName(state.mode) }, style = MaterialTheme.typography.headlineMedium, color = Color(0xFF111413))
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             "Change recipe",
                             modifier = Modifier
                                 .clip(RoundedCornerShape(9.dp))
                                 .background(Color(0xE8FFFFFF))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             color = Color(0xFF372760),
                         )
                     }
@@ -219,7 +254,9 @@ fun CalculatorScreen(
                         contentDescription = state.recipeName,
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .size(120.dp),
+                            .size(120.dp)
+                            .productSwitch(state.mode)
+                            .levitateArtwork(),
                         contentScale = ContentScale.Fit,
                     )
                 }
@@ -258,6 +295,19 @@ fun CalculatorScreen(
                             .clickable { onStep(1) },
                         contentAlignment = Alignment.Center,
                     ) { Text("+", color = Color.White, style = MaterialTheme.typography.titleLarge) }
+                }
+                val qty = state.quantity.toIntOrNull() ?: 0
+                if (qty < 1) {
+                    Text(
+                        "Quantity must be at least 1.",
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(palette.warn)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = palette.amber,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
             item(key = "result", contentType = "result") {
@@ -311,16 +361,18 @@ fun CalculatorScreen(
                 }
             }
         }
+        }
+        Spacer(Modifier.height(16.dp))
         Row(
             Modifier
                 .fillMaxWidth()
                 .background(palette.bg)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             OutlinedButton(
                 onClick = onSaveRecipe,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 enabled = !state.isSaving,
                 shape = RoundedCornerShape(10.dp),
             ) { Text("Save recipe") }
@@ -353,22 +405,33 @@ fun CalculatorScreen(
             onDismissRequest = { onUpdate { it.copy(showRecipes = false) } },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .imePadding(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text("Choose a recipe", style = MaterialTheme.typography.headlineMedium)
-                PrintMode.entries.forEach { mode ->
+                Spacer(Modifier.height(8.dp))
+                PrintMode.entries.forEachIndexed { index, mode ->
                     Text(
                         starterName(mode),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(palette.soft)
+                            .background(if (state.mode == mode) palette.tone else palette.soft)
                             .clickable {
                                 onMode(mode)
                                 onUpdate { it.copy(showRecipes = false) }
                             }
-                            .padding(14.dp),
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                     )
+                    if (index < PrintMode.entries.lastIndex) {
+                        HorizontalDivider(color = palette.line)
+                    }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
@@ -377,12 +440,16 @@ fun CalculatorScreen(
             onDismissRequest = { onUpdate { it.copy(showGuide = false) } },
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
                 Text("Quick guide", style = MaterialTheme.typography.headlineMedium)
                 Text("At $10 cost, a 50% margin gives $20. A 50% markup gives $15.")
                 Text("A $30 setup adds $3 per piece for 10, or $0.30 per piece for 100.")
                 Text("Compare 0° and 90° layouts. Whole sheets are charged, including empty slots.")
                 PrimaryAction("Got it", onClick = { onUpdate { it.copy(showGuide = false) } })
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -397,7 +464,7 @@ private fun ResultCard(state: CalculatorUiState, symbol: String) {
             .clip(RoundedCornerShape(13.dp))
             .background(MidnightBrush)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
             if (!result.isValid) {
             Text(result.errorMessage ?: "Check your inputs", color = Color.White, style = MaterialTheme.typography.titleLarge)
@@ -417,22 +484,35 @@ private fun ResultCard(state: CalculatorUiState, symbol: String) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text("Selling price", color = Color(0xFFC3C7BD))
-                Text(CurrencyFormatter.format(result.unitSuggestedPrice, symbol), style = TabularPrice, color = Color.White)
+                Text(
+                    CurrencyFormatter.format(result.unitSuggestedPrice, symbol),
+                    modifier = Modifier.priceStamp(result.unitSuggestedPrice),
+                    style = TabularPrice,
+                    color = Color.White,
+                )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("Order total", color = Color(0xFFC3C7BD))
-                Text(CurrencyFormatter.format(result.suggestedPrice, symbol), style = TabularPrice, color = Color.White)
+                Text(
+                    CurrencyFormatter.format(result.suggestedPrice, symbol),
+                    modifier = Modifier.priceStamp(result.suggestedPrice),
+                    style = TabularPrice,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "${"%.1f".format(result.profitMarginPercent)}% margin",
                     modifier = Modifier
+                        .priceStamp(result.profitMarginPercent)
                         .clip(RoundedCornerShape(9.dp))
                         .background(Color(0xFF133F36))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     color = AcidLime,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
+        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             MiniStat("Unit cost", CurrencyFormatter.format(result.unitCost, symbol))
             MiniStat("Total cost", CurrencyFormatter.format(result.totalCost, symbol))
@@ -445,7 +525,7 @@ private fun ResultCard(state: CalculatorUiState, symbol: String) {
 private fun MiniStat(label: String, value: String, color: Color = Color.White) {
     Column {
         Text(label, color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
-        Text(value, color = color, style = MaterialTheme.typography.titleMedium)
+        Text(value, modifier = Modifier.priceStamp(value), color = color, style = MaterialTheme.typography.titleMedium)
     }
 }
 
@@ -461,28 +541,33 @@ private fun GangLayoutCard(state: CalculatorUiState) {
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Canvas(
+        val cols = gang.columns.coerceIn(1, 8)
+        val rows = gang.rows.coerceIn(1, 10)
+        Column(
             Modifier
                 .width(83.dp)
                 .height(140.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(palette.soft),
+                .background(palette.soft)
+                .padding(4.dp),
         ) {
-            val cols = gang.columns.coerceIn(1, 8)
-            val rows = gang.rows.coerceIn(1, 15)
-            val cellW = size.width / cols
-            val cellH = size.height / rows
-            for (c in 0 until cols) {
-                for (r in 0 until rows) {
-                    drawRoundRect(
-                        color = if (c % 2 == 0) Color(0xFF1E45FF) else Color(0xFF91ACFF),
-                        topLeft = Offset(c * cellW + 2f, r * cellH + 2f),
-                        size = Size(cellW - 4f, cellH - 4f),
-                        cornerRadius = CornerRadius(2f, 2f),
-                    )
+            repeat(rows) { r ->
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    repeat(cols) { c ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .padding(1.dp)
+                                .tileEnter(r * cols + c)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (c % 2 == 0) Color(0xFF1E45FF) else Color(0xFF91ACFF)),
+                        )
+                    }
                 }
             }
         }
+        val fill = rememberFillProgress(gang.coveragePercent)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${gang.designsPerSheet} designs per sheet", style = MaterialTheme.typography.titleLarge)
             Text(
@@ -503,7 +588,7 @@ private fun GangLayoutCard(state: CalculatorUiState) {
             ) {
                 Box(
                     Modifier
-                        .fillMaxWidth((gang.coveragePercent / 100.0).toFloat().coerceIn(0f, 1f))
+                        .fillMaxWidth((gang.coveragePercent / 100.0).toFloat().coerceIn(0f, 1f) * fill)
                         .height(6.dp)
                         .background(palette.accent),
                 )
@@ -536,9 +621,11 @@ private fun CostSheet(
 ) {
     Column(
         Modifier
-            .padding(20.dp)
-            .fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(if (state.mode == PrintMode.GANG_SHEET) "Sheet setup" else "Job costs", style = MaterialTheme.typography.headlineMedium)
         when (state.mode) {
@@ -598,11 +685,29 @@ private fun PricingSheet(
     state: CalculatorUiState,
     onUpdate: ((CalculatorUiState) -> CalculatorUiState) -> Unit,
 ) {
-    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(
+        Modifier
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .imePadding(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text("Set your price", style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARGIN) } }) { Text("Margin") }
-            OutlinedButton(onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARKUP) } }) { Text("Markup") }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(pressQuotePalette().soft)
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(
+                onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARGIN) } },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(if (state.pricingMode == PricingMode.MARGIN) "Margin ✓" else "Margin") }
+            OutlinedButton(
+                onClick = { onUpdate { it.copy(pricingMode = PricingMode.MARKUP) } },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            ) { Text(if (state.pricingMode == PricingMode.MARKUP) "Markup ✓" else "Markup") }
         }
         NumericField(
             if (state.pricingMode == PricingMode.MARGIN) "Target margin" else "Target markup",

@@ -2,6 +2,7 @@ package com.printcostpro.feature.paywall
 
 import android.app.Activity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -42,9 +44,11 @@ import com.printcostpro.core.billing.EntitlementRepository
 import com.printcostpro.core.billing.ProOffer
 import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.pressQuoteNavigationBarsPadding
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
-import com.printcostpro.core.designsystem.theme.MidnightBrush
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -143,12 +147,19 @@ fun PaywallScreen(
         Modifier
             .fillMaxSize()
             .background(Color(0xFF111413))
+            .pressQuoteStatusBarsPadding()
+            .pressQuoteNavigationBarsPadding()
+            .pageEnter()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 PressQuoteBrandMark(size = 35.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -160,9 +171,14 @@ fun PaywallScreen(
                     maxLines = 1,
                 )
             }
-        Text(reasonCopy(state.reason), color = Color.White, style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = onClose) { Text("Close", color = Color.White) }
         }
+        Text(
+            reasonCopy(state.reason),
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Box(
             Modifier
                 .fillMaxWidth()
@@ -182,13 +198,15 @@ fun PaywallScreen(
             }
         }
         Text("Put your name on every quote", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        listOf(
-            "Your logo, no app footer",
-            "Unlimited quotes and recipes",
-            "Batch costing for gang sheets",
-            "Local backup and CSV export",
-        ).forEach { perk ->
-            Text("✓  $perk", color = Color(0xFFFAF9EF), style = MaterialTheme.typography.bodyLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            listOf(
+                "Your logo, no app footer",
+                "Unlimited quotes and recipes",
+                "Batch costing for gang sheets",
+                "Local backup and CSV export",
+            ).forEach { perk ->
+                Text("✓  $perk", color = Color(0xFFFAF9EF), style = MaterialTheme.typography.bodyLarge)
+            }
         }
         PlanCard(
             title = "Yearly",
@@ -214,7 +232,12 @@ fun PaywallScreen(
             if (state.yearlySelected) "Continue · $49.99 / year →" else "Continue · $5.99 / month →",
             onContinue,
         )
-        Text("Manage renewal in Google Play.", color = Color(0xFFC3C7BD), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            "Manage renewal in Google Play.",
+            color = Color(0xFFC3C7BD),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
         val error = state.error
         if (error != null) Text(error, color = Color(0xFFFF95AC))
         if (state.restoreEmpty) {
@@ -247,8 +270,8 @@ private fun PlanCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(13.dp))
             .background(if (selected) Color(0xFF20365A) else Color(0xFF1C211F))
-            .padding(16.dp)
-            .then(Modifier),
+            .clickable(onClick = onClick)
+            .padding(16.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium)

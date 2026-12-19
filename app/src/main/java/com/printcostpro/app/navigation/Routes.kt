@@ -12,6 +12,9 @@ data object CalculatorRoute
 data class CalculatorRecipeRoute(val recipeId: Long)
 
 @Serializable
+data class CalculatorStarterRoute(val mode: String)
+
+@Serializable
 data object QuotesRoute
 
 @Serializable

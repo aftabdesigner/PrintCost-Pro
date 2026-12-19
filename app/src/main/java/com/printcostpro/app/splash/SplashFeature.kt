@@ -1,5 +1,15 @@
 package com.printcostpro.app.splash
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,9 +38,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -51,6 +64,13 @@ import com.printcostpro.core.database.prefs.AppPreferences
 import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.PressQuoteBrandMark
 import com.printcostpro.core.designsystem.component.PrimaryAction
+import com.printcostpro.core.designsystem.motion.levitateArtwork
+import com.printcostpro.core.designsystem.motion.motionDuration
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.pressQuoteNavigationBarsPadding
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
+import com.printcostpro.core.designsystem.motion.rememberReducedMotion
+import com.printcostpro.core.designsystem.motion.splashReveal
 import com.printcostpro.core.designsystem.theme.AcidLime
 import com.printcostpro.core.designsystem.theme.BarlowCondensed
 import com.printcostpro.core.designsystem.theme.MidnightBrush
@@ -95,7 +115,7 @@ class SplashViewModel @Inject constructor(
         analytics.logEvent(AnalyticsEvents.SPLASH_VIEW)
         viewModelScope.launch {
             val returning = withTimeoutOrNull(4_000L) { preferences.firstRunComplete.first() } ?: false
-            delay(850)
+            delay(1100)
             analytics.logEvent(AnalyticsEvents.SPLASH_DONE)
             if (returning) {
                 _uiState.value = SplashUiState(step = FirstRunStep.DONE, ready = true)
@@ -175,61 +195,94 @@ fun SplashRoute(
     viewModel: SplashViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val reduced = rememberReducedMotion()
     LaunchedEffect(state.ready) {
         if (state.ready) onFinished()
     }
-    when (state.step) {
-        FirstRunStep.SPLASH -> SplashScreen()
-        FirstRunStep.LANGUAGE -> LanguageScreen(
-            state = state,
-            onQuery = viewModel::setLanguageQuery,
-            onSelect = viewModel::setLanguage,
-            onContinue = viewModel::continueFromLanguage,
-            onSkip = viewModel::skip,
-        )
-        FirstRunStep.INTRO -> OnboardingScreen(
-            index = state.introIndex,
-            onSkip = viewModel::skip,
-            onContinue = viewModel::nextIntro,
-        )
-        FirstRunStep.SETUP -> ShopSetupScreen(
-            state = state,
-            onSkip = viewModel::skip,
-            onMethod = viewModel::setMethod,
-            onUnits = viewModel::setUnits,
-            onCurrency = viewModel::setCurrency,
-            onToggleRegion = viewModel::toggleRegion,
-            onStart = viewModel::finish,
-        )
-        FirstRunStep.DONE -> SplashScreen()
+    Crossfade(
+        targetState = state.step,
+        animationSpec = tween(motionDuration(reduced, 320)),
+        label = "firstRun",
+    ) { step ->
+        when (step) {
+            FirstRunStep.SPLASH, FirstRunStep.DONE -> SplashScreen()
+            FirstRunStep.LANGUAGE -> LanguageScreen(
+                state = state,
+                onQuery = viewModel::setLanguageQuery,
+                onSelect = viewModel::setLanguage,
+                onContinue = viewModel::continueFromLanguage,
+                onSkip = viewModel::skip,
+            )
+            FirstRunStep.INTRO -> OnboardingScreen(
+                index = state.introIndex,
+                onSkip = viewModel::skip,
+                onContinue = viewModel::nextIntro,
+            )
+            FirstRunStep.SETUP -> ShopSetupScreen(
+                state = state,
+                onSkip = viewModel::skip,
+                onMethod = viewModel::setMethod,
+                onUnits = viewModel::setUnits,
+                onCurrency = viewModel::setCurrency,
+                onToggleRegion = viewModel::toggleRegion,
+                onStart = viewModel::finish,
+            )
+        }
     }
 }
 
 @Composable
 fun SplashScreen() {
-    Column(
+    val reduced = rememberReducedMotion()
+    val reveal = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            reveal.snapTo(1f)
+        } else {
+            reveal.snapTo(0f)
+            reveal.animateTo(1f, tween(850, easing = FastOutSlowInEasing))
+        }
+    }
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SplashCobalt),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PressQuoteBrandMark(size = 120.dp)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            "PRESSQUOTE",
-            color = Color.White,
-            fontFamily = BarlowCondensed,
-            fontWeight = FontWeight.Bold,
-            fontSize = 58.sp,
-            maxLines = 1,
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(180.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xFF1236DE)),
+                    ),
+                ),
         )
-        Text(
-            "Cost it. Quote it. Print it.",
-            color = Color.White,
-            fontSize = 18.sp,
-            maxLines = 1,
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .splashReveal(reveal.value),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PressQuoteBrandMark(size = 120.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "PRESSQUOTE",
+                color = Color.White,
+                fontFamily = BarlowCondensed,
+                fontWeight = FontWeight.Bold,
+                fontSize = 58.sp,
+                maxLines = 1,
+            )
+            Text(
+                "Cost it. Quote it. Print it.",
+                color = Color.White,
+                fontSize = 18.sp,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -247,16 +300,28 @@ fun LanguageScreen(
         Modifier
             .fillMaxSize()
             .background(palette.bg)
-            .padding(20.dp),
+            .pressQuoteStatusBarsPadding()
+            .pressQuoteNavigationBarsPadding()
+            .pageEnter()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("PressQuote", style = MaterialTheme.typography.titleMedium, color = palette.ink)
             TextButton(onClick = onSkip) { Text(LocaleCatalog.t(state.language, "Skip"), color = palette.accent) }
         }
+        Spacer(Modifier.height(12.dp))
         Text(LocaleCatalog.t(state.language, "Choose your language"), style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(6.dp))
         Text("21 languages · Partial translations", color = palette.mut)
+        Spacer(Modifier.height(16.dp))
         TextFieldLine("Search languages", state.languageQuery, onQuery)
+        Spacer(Modifier.height(12.dp))
         if (items.isEmpty()) {
-            Text("No languages found. Try a different name.", color = palette.mut, modifier = Modifier.padding(top = 16.dp))
+            Text("No languages found. Try a different name.", color = palette.mut, modifier = Modifier.padding(top = 8.dp))
         }
         androidx.compose.foundation.lazy.LazyColumn(
             modifier = Modifier.weight(1f),
@@ -309,44 +374,68 @@ private fun OnboardingScreen(
         Modifier
             .fillMaxSize()
             .background(palette.bg)
-            .padding(20.dp),
+            .pressQuoteStatusBarsPadding()
+            .pressQuoteNavigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TextButton(onClick = onSkip) { Text("Skip", color = palette.accent) }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(280.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(ProductGradients[index.coerceIn(0, 2)])),
-        ) {
-            Image(
-                painter = painterResource(art[index]),
-                contentDescription = titles[index],
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(210.dp),
-                contentScale = ContentScale.Fit,
-            )
-            Column(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(16.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(MidnightBrush)
-                    .padding(12.dp),
-            ) {
-                Text(badge[index].first, color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                Text(badge[index].second, color = AcidLime, style = MaterialTheme.typography.labelLarge)
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                (fadeIn(tween(280)) + slideInHorizontally { it / 8 }) togetherWith
+                    (fadeOut(tween(180)) + slideOutHorizontally { -it / 10 })
+            },
+            label = "onboarding",
+        ) { page ->
+            Column {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(248.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(ProductGradients[page.coerceIn(0, 2)])),
+                ) {
+                    Image(
+                        painter = painterResource(art[page]),
+                        contentDescription = titles[page],
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(bottom = 12.dp)
+                            .size(188.dp)
+                            .levitateArtwork(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Column(
+                        Modifier
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(MidnightBrush)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(badge[page].first, color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                        Text(badge[page].second, color = AcidLime, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+                Text("0${page + 1} / 03", color = palette.mut, style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(8.dp))
+                Text(titles[page], style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Start)
+                Spacer(Modifier.height(8.dp))
+                Text(bodies[page], color = palette.mut, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Text("0${index + 1} / 03", color = palette.mut, style = MaterialTheme.typography.labelLarge)
-        Text(titles[index], style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Start)
-        Text(bodies[index], color = palette.mut, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(16.dp))
         Spacer(Modifier.weight(1f))
         PrimaryAction(if (index == 2) "Set up my shop" else "Continue", onContinue)
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -372,15 +461,24 @@ private fun ShopSetupScreen(
         Modifier
             .fillMaxSize()
             .background(palette.bg)
+            .pressQuoteStatusBarsPadding()
+            .pressQuoteNavigationBarsPadding()
+            .imePadding()
+            .pageEnter()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             TextButton(onClick = onSkip) { Text("Skip", color = palette.accent) }
         }
         Text("Set up your shop", style = MaterialTheme.typography.headlineMedium)
         Text("Choose the defaults for your next quote.", color = palette.mut)
+        Spacer(Modifier.height(4.dp))
         Text("MAIN PRINT METHOD", style = MaterialTheme.typography.labelLarge, color = palette.mut)
         methods.forEachIndexed { index, (mode, label) ->
             Row(
@@ -423,7 +521,10 @@ private fun ShopSetupScreen(
             Text("Prices are relabeled. Dimensions are converted.", color = palette.mut)
             TextButton(onClick = { onToggleRegion(false) }) { Text("Apply settings") }
         }
+        Spacer(Modifier.height(4.dp))
         Text("No account needed. Works offline.", color = palette.mut)
+        Spacer(Modifier.height(4.dp))
         PrimaryAction("Start calculating →", onStart)
+        Spacer(Modifier.height(8.dp))
     }
 }

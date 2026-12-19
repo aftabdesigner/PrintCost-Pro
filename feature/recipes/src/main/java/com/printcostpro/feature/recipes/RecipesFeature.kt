@@ -1,11 +1,15 @@
 package com.printcostpro.feature.recipes
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,12 +33,16 @@ import androidx.lifecycle.viewModelScope
 import com.printcostpro.core.billing.EntitlementRepository
 import com.printcostpro.core.common.model.CostRecipe
 import com.printcostpro.core.common.model.PrintMode
+import com.printcostpro.core.database.prefs.AppPreferences
 import com.printcostpro.core.database.repo.RecipeRepository
 import com.printcostpro.core.designsystem.R
 import com.printcostpro.core.designsystem.component.EmptyState
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.component.TextFieldLine
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +76,7 @@ data class RecipesUiState(
 @HiltViewModel
 class RecipesViewModel @Inject constructor(
     private val recipeRepository: RecipeRepository,
+    private val preferences: AppPreferences,
     entitlements: EntitlementRepository,
 ) : ViewModel() {
     private val draft = MutableStateFlow(RecipesUiState())
@@ -133,6 +142,13 @@ class RecipesViewModel @Inject constructor(
         }
     }
 
+    fun applyStarter(mode: PrintMode, onApplied: () -> Unit) {
+        viewModelScope.launch {
+            preferences.setPreferredMode(mode.name)
+            onApplied()
+        }
+    }
+
     fun duplicateRecipe(recipe: CostRecipe) {
         viewModelScope.launch {
             if (uiState.value.limitReached) return@launch
@@ -153,6 +169,7 @@ private val starters = listOf(
 @Composable
 fun RecipesRoute(
     onApplyRecipe: (Long) -> Unit,
+    onApplyStarter: (String) -> Unit,
     onOpenPaywall: (String) -> Unit,
     viewModel: RecipesViewModel = hiltViewModel(),
 ) {
@@ -160,6 +177,7 @@ fun RecipesRoute(
     RecipesScreen(
         state = state,
         onApplyRecipe = onApplyRecipe,
+        onApplyStarter = { mode -> viewModel.applyStarter(mode) { onApplyStarter(mode.name) } },
         onDraft = viewModel::updateDraft,
         onNew = viewModel::startNew,
         onEdit = viewModel::startEdit,
@@ -174,6 +192,7 @@ fun RecipesRoute(
 fun RecipesScreen(
     state: RecipesUiState,
     onApplyRecipe: (Long) -> Unit,
+    onApplyStarter: (PrintMode) -> Unit,
     onDraft: ((RecipesUiState) -> RecipesUiState) -> Unit,
     onNew: () -> Unit,
     onEdit: (CostRecipe) -> Unit,
@@ -186,9 +205,15 @@ fun RecipesScreen(
         (state.methodFilter == null || starter.mode == state.methodFilter) &&
             (state.query.isBlank() || starter.name.contains(state.query, true))
     }
+    val palette = pressQuotePalette()
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .pressQuoteStatusBarsPadding()
+            .pageEnter()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title", contentType = "header") {
             Text("Recipes", style = MaterialTheme.typography.headlineMedium)
@@ -233,11 +258,18 @@ fun RecipesScreen(
         } else {
             items(state.recipes, key = { "recipe_${it.id}" }, contentType = { "recipe" }) { recipe ->
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(recipe.name, style = MaterialTheme.typography.titleMedium)
                         Text("${recipe.mode.name.replace('_', ' ')}  ·  40% margin")
-                        OutlinedButton(onClick = { onApplyRecipe(recipe.id) }) { Text("Use recipe") }
-                        OutlinedButton(onClick = { onDraft { it.copy(actionsForId = recipe.id) } }) { Text("Recipe actions") }
+                        Spacer(Modifier.height(4.dp))
+                        OutlinedButton(
+                            onClick = { onApplyRecipe(recipe.id) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("Use recipe") }
+                        OutlinedButton(
+                            onClick = { onDraft { it.copy(actionsForId = recipe.id) } },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) { Text("Recipe actions") }
                     }
                 }
             }
@@ -253,12 +285,19 @@ fun RecipesScreen(
         } else {
             items(visibleStarters, key = { it.name }, contentType = { "starter" }) { starter ->
                 Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                         Image(painterResource(starter.artwork), contentDescription = starter.name, modifier = Modifier.size(72.dp))
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(starter.name, style = MaterialTheme.typography.titleMedium)
                             Text("${starter.mode.name.replace('_', ' ')}  ·  40% margin")
-                            Text("Use recipe", color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = { onApplyStarter(starter.mode) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) { Text("Use recipe") }
                         }
                     }
                 }

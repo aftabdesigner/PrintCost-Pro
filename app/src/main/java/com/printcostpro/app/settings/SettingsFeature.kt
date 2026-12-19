@@ -4,11 +4,17 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
@@ -38,6 +44,9 @@ import com.printcostpro.core.database.repo.ShopProfileRepository
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.component.TextFieldLine
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -227,12 +236,17 @@ fun SettingsScreen(
 ) {
     val shop = state.shop
     val languageName = LocaleCatalog.locales.firstOrNull { it.code == state.language }?.nativeName ?: "English"
+    val palette = pressQuotePalette()
     Column(
         Modifier
             .fillMaxSize()
+            .background(palette.bg)
+            .pressQuoteStatusBarsPadding()
+            .imePadding()
+            .pageEnter()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
         Text(if (state.isPro) "Pro active" else "PressQuote Free", style = MaterialTheme.typography.titleLarge)
@@ -270,9 +284,21 @@ fun SettingsScreen(
             Text("Prices are relabeled. Dimensions are converted.")
         }
         Text("Appearance", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(palette.soft)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             listOf("System", "Light", "Dark").forEach { theme ->
-                FilterChip(selected = state.theme == theme, onClick = { onTheme(theme) }, label = { Text(theme) })
+                FilterChip(
+                    selected = state.theme == theme,
+                    onClick = { onTheme(theme) },
+                    label = { Text(theme) },
+                    modifier = Modifier.heightIn(min = 40.dp),
+                )
             }
         }
         OutlinedButton(onClick = onOpenLanguage) { Text("Language  ·  $languageName") }
@@ -285,13 +311,17 @@ fun SettingsScreen(
         OutlinedButton(onClick = { onToggle { it.copy(showGuide = !state.showGuide) } }) { Text("Quick guide") }
         OutlinedButton(onClick = { onToggle { it.copy(showLegal = !state.showLegal) } }) { Text("Privacy & terms") }
         if (state.showGuide) {
-            Text("At $10 cost, a 50% margin gives $20. A 50% markup gives $15.")
-            Text("Compare 0° and 90° layouts. Whole sheets are charged, including empty slots.")
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("At $10 cost, a 50% margin gives $20. A 50% markup gives $15.")
+                Text("Compare 0° and 90° layouts. Whole sheets are charged, including empty slots.")
+            }
         }
         if (state.showLegal) {
-            Text("Your quotes and photos stay on this device.")
-            Text("Prices are estimates based on your inputs. Review each quote before sharing it.")
-            Text("No tracking or advertising is connected.")
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Your quotes and photos stay on this device.")
+                Text("Prices are estimates based on your inputs. Review each quote before sharing it.")
+                Text("No tracking or advertising is connected.")
+            }
         }
         val pending = state.pendingRestore
         if (pending != null) {

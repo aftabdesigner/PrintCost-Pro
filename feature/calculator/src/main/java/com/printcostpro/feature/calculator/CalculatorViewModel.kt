@@ -72,14 +72,21 @@ class CalculatorViewModel @Inject constructor(
         viewModelScope.launch {
             val preferred = preferences.preferredMode.first()
             val mode = PrintMode.entries.firstOrNull { it.name == preferred } ?: PrintMode.DTF_DTG
-            if ((savedStateHandle.get<Long>("recipeId") ?: -1L) <= 0L) {
+            val recipeId = savedStateHandle.get<Long>("recipeId") ?: -1L
+            val starterMode = savedStateHandle.get<String>("mode")
+            if (recipeId <= 0L && starterMode.isNullOrBlank()) {
                 _uiState.update { starterState(mode, it) }
                 recalculate()
             }
         }
         val recipeId = savedStateHandle.get<Long>("recipeId") ?: -1L
+        val starterMode = savedStateHandle.get<String>("mode")
         if (recipeId > 0L) {
             viewModelScope.launch { applyRecipe(recipeId) }
+        } else if (!starterMode.isNullOrBlank()) {
+            val mode = PrintMode.entries.firstOrNull { it.name == starterMode } ?: PrintMode.DTF_DTG
+            _uiState.update { starterState(mode, it) }
+            recalculate()
         } else {
             recalculate()
         }

@@ -1,5 +1,13 @@
 package com.printcostpro.app.navigation
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Calculate
@@ -8,14 +16,16 @@ import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
@@ -25,6 +35,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.printcostpro.app.settings.SettingsRoute
 import com.printcostpro.app.splash.SplashRoute as SplashScreenRoute
+import com.printcostpro.core.designsystem.motion.motionDuration
+import com.printcostpro.core.designsystem.motion.rememberReducedMotion
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 import com.printcostpro.feature.calculator.CalculatorRoute as CalculatorScreen
 import com.printcostpro.feature.paywall.PaywallRoute as PaywallScreen
 import com.printcostpro.feature.quotes.QuoteEditorRoute as QuoteEditorScreen
@@ -36,49 +49,69 @@ fun AppNavHost() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
+    val palette = pressQuotePalette()
+    val reduced = rememberReducedMotion()
     val showBar = destination?.hierarchy?.any {
         it.hasRoute<CalculatorRoute>() ||
+            it.hasRoute<CalculatorRecipeRoute>() ||
+            it.hasRoute<CalculatorStarterRoute>() ||
             it.hasRoute<QuotesRoute>() ||
             it.hasRoute<RecipesRoute>() ||
             it.hasRoute<SettingsRoute>()
     } == true
 
     Scaffold(
+        containerColor = palette.bg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBar) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    NavigationBarItem(
+                NavigationBar(containerColor = palette.paper) {
+                    PressQuoteNavItem(
                         selected = destination?.hasRoute<CalculatorRoute>() == true,
                         onClick = { navController.navigate(CalculatorRoute) { launchSingleTop = true } },
-                        icon = { Icon(Icons.Outlined.Calculate, contentDescription = "Calculator") },
-                        label = { Text("Calculator") },
+                        icon = Icons.Outlined.Calculate,
+                        label = "Calculator",
                     )
-                    NavigationBarItem(
+                    PressQuoteNavItem(
                         selected = destination?.hasRoute<QuotesRoute>() == true,
                         onClick = { navController.navigate(QuotesRoute) { launchSingleTop = true } },
-                        icon = { Icon(Icons.Outlined.History, contentDescription = "Quotes") },
-                        label = { Text("Quotes") },
+                        icon = Icons.Outlined.History,
+                        label = "Quotes",
                     )
-                    NavigationBarItem(
+                    PressQuoteNavItem(
                         selected = destination?.hasRoute<RecipesRoute>() == true,
                         onClick = { navController.navigate(RecipesRoute) { launchSingleTop = true } },
-                        icon = { Icon(Icons.Outlined.Inventory2, contentDescription = "Recipes") },
-                        label = { Text("Recipes") },
+                        icon = Icons.Outlined.Inventory2,
+                        label = "Recipes",
                     )
-                    NavigationBarItem(
+                    PressQuoteNavItem(
                         selected = destination?.hasRoute<SettingsRoute>() == true,
                         onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
-                        icon = { Icon(Icons.Outlined.Settings, contentDescription = "Settings") },
-                        label = { Text("Settings") },
+                        icon = Icons.Outlined.Settings,
+                        label = "Settings",
                     )
                 }
             }
         },
     ) { padding ->
+        val enterMs = motionDuration(reduced, 400)
+        val exitMs = motionDuration(reduced, 280)
         NavHost(
             navController = navController,
             startDestination = SplashRoute,
             modifier = Modifier.padding(padding),
+            enterTransition = {
+                fadeIn(tween(enterMs)) + slideInVertically(tween(enterMs)) { 24 }
+            },
+            exitTransition = {
+                fadeOut(tween(exitMs))
+            },
+            popEnterTransition = {
+                fadeIn(tween(enterMs)) + slideInVertically(tween(enterMs)) { 16 }
+            },
+            popExitTransition = {
+                fadeOut(tween(exitMs)) + slideOutVertically(tween(exitMs)) { 16 }
+            },
         ) {
             composable<SplashRoute> {
                 SplashScreenRoute(
@@ -123,8 +156,26 @@ fun AppNavHost() {
                     },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
                 )
-                // recipeId is read from SavedStateHandle by the calculator ViewModel.
                 route.recipeId
+            }
+            composable<CalculatorStarterRoute> { entry ->
+                val route = entry.toRoute<CalculatorStarterRoute>()
+                CalculatorScreen(
+                    onCreateQuote = { draft ->
+                        navController.navigate(
+                            QuoteEditorRoute(
+                                mode = draft.mode,
+                                quantity = draft.quantity,
+                                unitCost = draft.unitCost.toString(),
+                                totalCost = draft.totalCost.toString(),
+                                suggestedPrice = draft.suggestedPrice.toString(),
+                                breakdownJson = draft.breakdownJson,
+                            ),
+                        )
+                    },
+                    onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                )
+                route.mode
             }
             composable<QuotesRoute> {
                 QuotesScreen(
@@ -138,6 +189,7 @@ fun AppNavHost() {
             composable<RecipesRoute> {
                 RecipesScreen(
                     onApplyRecipe = { id -> navController.navigate(CalculatorRecipeRoute(id)) },
+                    onApplyStarter = { mode -> navController.navigate(CalculatorStarterRoute(mode)) },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
                 )
             }
@@ -164,4 +216,40 @@ fun AppNavHost() {
             }
         }
     }
+}
+
+@Composable
+private fun RowScope.PressQuoteNavItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    label: String,
+) {
+    val palette = pressQuotePalette()
+    val reduced = rememberReducedMotion()
+    val tint by animateColorAsState(
+        targetValue = if (selected) palette.accent else palette.mut,
+        animationSpec = tween(motionDuration(reduced, 220)),
+        label = "navTint",
+    )
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            Icon(
+                icon,
+                contentDescription = label,
+                modifier = Modifier.scale(if (selected) 1.08f else 1f),
+                tint = tint,
+            )
+        },
+        label = { Text(label, color = tint) },
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = palette.accent,
+            selectedTextColor = palette.accent,
+            indicatorColor = palette.tone,
+            unselectedIconColor = palette.mut,
+            unselectedTextColor = palette.mut,
+        ),
+    )
 }

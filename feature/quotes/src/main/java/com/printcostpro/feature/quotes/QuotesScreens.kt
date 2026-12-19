@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -46,6 +49,11 @@ import com.printcostpro.core.designsystem.component.EmptyState
 import com.printcostpro.core.designsystem.component.NumericField
 import com.printcostpro.core.designsystem.component.PrimaryAction
 import com.printcostpro.core.designsystem.component.TextFieldLine
+import com.printcostpro.core.designsystem.motion.pageEnter
+import com.printcostpro.core.designsystem.motion.paperFeed
+import com.printcostpro.core.designsystem.motion.pressQuoteNavigationBarsPadding
+import com.printcostpro.core.designsystem.motion.pressQuoteStatusBarsPadding
+import com.printcostpro.core.designsystem.theme.pressQuotePalette
 import com.printcostpro.core.pdf.QuoteShareHelper
 
 @Composable
@@ -86,7 +94,16 @@ fun QuotesScreen(
     onDiscardDraft: () -> Unit,
     onOpenPaywall: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val palette = pressQuotePalette()
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .pressQuoteStatusBarsPadding()
+            .pageEnter()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text("Quotes", style = MaterialTheme.typography.headlineMedium)
         TextFieldLine("Search by customer or quote number", state.query, onQuery)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -215,7 +232,10 @@ fun QuoteEditorRoute(
             }
         }
     }
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { padding ->
         QuoteEditorScreen(
             state = state,
             contentPadding = padding,
@@ -246,13 +266,19 @@ fun QuoteEditorScreen(
         }
     }
     val amounts = state.amounts()
+    val palette = pressQuotePalette()
     Column(
         Modifier
             .fillMaxSize()
+            .background(palette.bg)
             .padding(contentPadding)
-            .padding(16.dp)
+            .pressQuoteStatusBarsPadding()
+            .pressQuoteNavigationBarsPadding()
+            .imePadding()
+            .pageEnter()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(if (state.showPreview) "Quote preview" else "Create quote", style = MaterialTheme.typography.headlineMedium)
         Text(state.quoteNumber.ifBlank { "Quote number" })
@@ -295,7 +321,7 @@ fun QuoteEditorScreen(
             OutlinedButton(onClick = { onUpdate { it.copy(paper = "A4") } }) { Text(if (state.paper == "A4") "A4 ✓" else "A4") }
             OutlinedButton(onClick = { onUpdate { it.copy(paper = "Letter") } }) { Text(if (state.paper == "Letter") "US Letter ✓" else "US Letter") }
         }
-        Card(Modifier.fillMaxWidth()) {
+        Card(Modifier.fillMaxWidth().paperFeed(state.showPreview to state.paper)) {
             Column(
                 Modifier
                     .padding(if (state.showZoom) 8.dp else 16.dp)
