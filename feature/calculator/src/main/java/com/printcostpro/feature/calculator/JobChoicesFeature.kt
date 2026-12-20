@@ -240,8 +240,9 @@ fun JobHomeScreen(
                 contentScale = ContentScale.Fit,
             )
             Column(Modifier.padding(20.dp)) {
-                Text("Price a\nprint job.", color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
-                Text("Use your own costs\nand profit target.", color = Color(0xFFEAF0FF), modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+                val lang = com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current
+                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Price a print job."), color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
+                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Use your own costs and profit target."), color = Color(0xFFEAF0FF), modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(15.dp))
@@ -251,23 +252,23 @@ fun JobHomeScreen(
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("New job  →", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
+                    Text("${com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "New job")}  →", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             HomeChip("${state.currencyCode} · ${state.unitLabel}", Modifier.weight(1f), onCurrency)
-            HomeChip("My recipes (${state.recipeCount})", Modifier.weight(1f), onRecipes)
+            HomeChip("${com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "My recipes")} (${state.recipeCount})", Modifier.weight(1f), onRecipes)
         }
         val resume = state.resumeLabel
         if (resume != null) {
-            ChoiceCard("Resume job", resume, onResume)
+            ChoiceCard(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Resume job"), resume, onResume)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Try a template", style = MaterialTheme.typography.headlineMedium)
-            Text("View all  ›", color = palette.accent, modifier = Modifier.clickable(onClick = onTemplates).padding(8.dp))
+            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Try a template"), style = MaterialTheme.typography.headlineMedium)
+            Text("${com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "View all")}  ›", color = palette.accent, modifier = Modifier.clickable(onClick = onTemplates).padding(8.dp))
         }
-        Text("Sample rates · Review before quoting", color = palette.mut, style = MaterialTheme.typography.bodyMedium)
+        Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Sample rates · Review before quoting"), color = palette.mut, style = MaterialTheme.typography.bodyMedium)
         Column(
             Modifier
                 .fillMaxWidth()

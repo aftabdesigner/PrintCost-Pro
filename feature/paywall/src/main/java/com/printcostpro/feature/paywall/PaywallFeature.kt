@@ -89,7 +89,13 @@ class PaywallViewModel @Inject constructor(
         viewModelScope.launch { billingService.start() }
         viewModelScope.launch {
             combine(billingService.offers, entitlements.isPro, billingService.lastError) { offers, pro, error ->
-                PaywallUiState(offers = offers, isPro = pro, error = error, yearlySelected = _uiState.value.yearlySelected, reason = _uiState.value.reason)
+                PaywallUiState(
+                    offers = offers,
+                    isPro = pro,
+                    error = com.printcostpro.core.billing.BillingMessages.userFacing(error),
+                    yearlySelected = _uiState.value.yearlySelected,
+                    reason = _uiState.value.reason,
+                )
             }.collect { _uiState.value = it }
         }
     }
@@ -214,7 +220,7 @@ fun PaywallScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Put your name on every quote", color = palette.ink, style = MaterialTheme.typography.headlineMedium)
+            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Put your name on every quote"), color = palette.ink, style = MaterialTheme.typography.headlineMedium)
             listOf(
                 "Your logo on PDFs, no app footer",
                 "Unlimited saved quotes and recipes",

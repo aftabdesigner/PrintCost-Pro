@@ -73,6 +73,7 @@ fun TextFieldLine(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
+    keyboardType: KeyboardType = KeyboardType.Text,
 ) {
     OutlinedTextField(
         value = value,
@@ -81,6 +82,7 @@ fun TextFieldLine(
         label = { Text(label) },
         singleLine = singleLine,
         shape = RoundedCornerShape(9.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
     )
 }
 

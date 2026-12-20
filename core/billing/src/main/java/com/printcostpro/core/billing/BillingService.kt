@@ -86,16 +86,16 @@ class BillingService @Inject constructor(
     fun launchPurchase(activity: Activity, productId: String): Boolean {
         val client = billingClient
         if (client == null || !client.isReady) {
-            _lastError.value = "Play Billing is not connected."
+            _lastError.value = BillingMessages.BILLING_UNAVAILABLE
             return false
         }
         if (activity.isFinishing || activity.isDestroyed) {
-            _lastError.value = "Cannot start purchase from this screen."
+            _lastError.value = BillingMessages.CANNOT_START
             return false
         }
         val details = _offers.value.firstOrNull { it.productId == productId }?.productDetails
         if (details == null) {
-            _lastError.value = "This Pro plan is not available yet. Add SKUs in Play Console."
+            _lastError.value = BillingMessages.PLAN_UNAVAILABLE
             return false
         }
         val offerToken = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
@@ -114,7 +114,7 @@ class BillingService @Inject constructor(
         if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
             purchases.forEach { purchase -> handlePurchase(purchase) }
         } else if (result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED) {
-            _lastError.value = "Purchase failed (${result.responseCode})."
+            _lastError.value = BillingMessages.PURCHASE_FAILED
             analytics.recordException(
                 IllegalStateException(result.debugMessage),
                 screen = "paywall",

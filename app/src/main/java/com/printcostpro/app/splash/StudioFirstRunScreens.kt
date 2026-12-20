@@ -225,8 +225,8 @@ fun StudioLanguageScreen(
             color = palette.ink,
             textAlign = TextAlign.Center,
         )
-        Text(
-            "Some screens are available in English only.",
+            Text(
+            LocaleCatalog.t(state.language, "Some screens are available in English only."),
             color = palette.mut,
             fontSize = 13.sp,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
@@ -252,13 +252,13 @@ fun StudioLanguageScreen(
                 cursorBrush = SolidColor(palette.accent),
                 modifier = Modifier.weight(1f).semantics { contentDescription = "Search languages" },
                 decorationBox = { inner ->
-                    if (state.languageQuery.isEmpty()) Text("Search languages", color = palette.mut)
+                    if (state.languageQuery.isEmpty()) Text(LocaleCatalog.t(state.language, "Search languages"), color = palette.mut)
                     inner()
                 },
             )
         }
         if (items.isEmpty()) {
-            Text("Try another language name.", color = palette.mut, modifier = Modifier.padding(16.dp))
+            Text(LocaleCatalog.t(state.language, "Try another language name."), color = palette.mut, modifier = Modifier.padding(16.dp))
         }
         LazyColumn(
             modifier = Modifier.weight(1f).padding(horizontal = 21.dp, vertical = 8.dp),
@@ -281,7 +281,7 @@ fun StudioLanguageScreen(
                     Column(Modifier.weight(1f)) {
                         Text(locale.nativeName, color = if (selected) palette.accent else palette.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Text(
-                            if (locale.code == device) "Device language" else locale.englishName,
+                            if (locale.code == device) LocaleCatalog.t(state.language, "Device language") else locale.englishName,
                             color = palette.mut,
                             fontSize = 13.sp,
                         )
@@ -328,11 +328,15 @@ fun StudioOnboardingScreen(
         1 -> listOf(Color(0xFFAAF6DF), Color(0xFF5CDAC7))
         else -> listOf(Color(0xFFCFDEFF), Color(0xFF95AFFE))
     }
-    val titles = listOf("Know your profit" to "before you print.", "Fit more designs." to "Waste less film.", "Send a quote" to "with confidence.")
+    val titles = listOf(
+        LocaleCatalog.t(language, "Know your profit") to LocaleCatalog.t(language, "before you print."),
+        LocaleCatalog.t(language, "Fit more designs.") to LocaleCatalog.t(language, "Waste less film."),
+        LocaleCatalog.t(language, "Send a quote") to LocaleCatalog.t(language, "with confidence."),
+    )
     val bodies = listOf(
-        "Each tee costs $7 and sells for $11.67. Try a different quantity to see what you earn.",
-        "A quarter turn fits one more transfer on this sheet. Compare both layouts before printing.",
-        "Your customer sees the item, quantity and price. Your costs and profit stay private.",
+        LocaleCatalog.t(language, "Each tee costs $7 and sells for $11.67. Try a different quantity to see what you earn."),
+        LocaleCatalog.t(language, "A quarter turn fits one more transfer on this sheet. Compare both layouts before printing."),
+        LocaleCatalog.t(language, "Your customer sees the item, quantity and price. Your costs and profit stay private."),
     )
     BackHandler(onBack = onBack)
     Column(
@@ -392,7 +396,11 @@ fun StudioOnboardingScreen(
             Text(bodies[page], color = palette.mut, fontSize = 15.sp, lineHeight = 22.sp)
             Spacer(Modifier.height(14.dp))
             when (page) {
-                0 -> TrialTabs(listOf(25, 50, 100).map { it to "$it tees" }, trialQty, onTrialQty)
+                0 -> TrialTabs(
+                    OnboardingDemo.QUANTITY_TIERS.map { qty -> qty to "$qty tees" },
+                    trialQty,
+                    onTrialQty,
+                )
                 1 -> Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(palette.paper).border(1.dp, palette.line, RoundedCornerShape(15.dp)).padding(4.dp),
                 ) {
@@ -405,12 +413,12 @@ fun StudioOnboardingScreen(
                 ) {
                     Icon(Icons.Outlined.Shield, contentDescription = null, tint = palette.accent)
                     Spacer(Modifier.width(8.dp))
-                    Text("Customer PDF · No internal costs", color = palette.accent, fontWeight = FontWeight.Bold)
+                    Text(LocaleCatalog.t(language, "Customer PDF · No internal costs"), color = palette.accent, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(Modifier.weight(1f))
             PrimaryAction(
-                label = if (page >= 2) "Start pricing" else LocaleCatalog.t(language, "Continue"),
+                label = if (page >= 2) LocaleCatalog.t(language, "Start pricing") else LocaleCatalog.t(language, "Continue"),
                 onClick = onContinue,
                 trailingIcon = Icons.AutoMirrored.Filled.ArrowForward,
             )
@@ -420,6 +428,7 @@ fun StudioOnboardingScreen(
 
 @Composable
 private fun CostingArtwork(qty: Int) {
+    val profit = OnboardingDemo.grossProfit(qty)
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -443,9 +452,13 @@ private fun CostingArtwork(qty: Int) {
                 .background(Color(0xFF101412))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
         ) {
-            Text("Gross profit", color = Color.White, fontSize = 13.sp)
             Text(
-                "$${"%.2f".format(OnboardingDemo.grossProfit(qty))}",
+                LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Gross profit"),
+                color = Color.White,
+                fontSize = 13.sp,
+            )
+            Text(
+                "$${"%.2f".format(java.util.Locale.US, profit)}",
                 color = AcidLime,
                 fontFamily = BarlowCondensed,
                 fontWeight = FontWeight.Bold,
@@ -577,7 +590,8 @@ private fun TrialTabs(options: List<Pair<Int, String>>, selected: Int, onSelect:
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (on) palette.ink else Color.Transparent)
                     .clickable { onSelect(qty) }
-                    .heightIn(min = 46.dp),
+                    .heightIn(min = 46.dp)
+                    .semantics { contentDescription = label },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, color = if (on) palette.bg else palette.ink, fontWeight = FontWeight.Bold)

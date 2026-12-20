@@ -248,7 +248,7 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Settings"), style = MaterialTheme.typography.headlineMedium)
         Text(if (state.isPro) "Pro active" else "PressQuote Free", style = MaterialTheme.typography.titleLarge)
         Text(if (state.isPro) "Unlimited saves" else "5 quotes and 5 recipes")
         PrimaryAction(if (state.isPro) "Manage plan" else "Upgrade to Pro", onClick = {
@@ -256,10 +256,15 @@ fun SettingsScreen(
         })
         OutlinedButton(onClick = onRestorePurchases) { Text("Restore") }
         Text("PREFERENCES", style = MaterialTheme.typography.labelLarge)
-        Text("Shop profile", style = MaterialTheme.typography.titleMedium)
+        Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Shop profile"), style = MaterialTheme.typography.titleMedium)
         OutlinedButton(onClick = onPickLogo) { Text(if (shop.logoUri == null) "Shop logo" else "Replace logo") }
-        TextFieldLine("Shop name", shop.shopName, { onSaveShop(shop.copy(shopName = it)) })
-        TextFieldLine("Phone", shop.phone, { onSaveShop(shop.copy(phone = it)) })
+        TextFieldLine(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Shop name"), shop.shopName, { onSaveShop(shop.copy(shopName = it)) })
+        TextFieldLine(
+            com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Phone"),
+            shop.phone,
+            { onSaveShop(shop.copy(phone = com.printcostpro.core.common.text.PhoneNumbers.sanitize(it))) },
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone,
+        )
         TextFieldLine("Email", shop.email, { onSaveShop(shop.copy(email = it)) })
         TextFieldLine("Address", shop.address, { onSaveShop(shop.copy(address = it)) })
         TextFieldLine("Website or social handle", shop.website, { onSaveShop(shop.copy(website = it)) })

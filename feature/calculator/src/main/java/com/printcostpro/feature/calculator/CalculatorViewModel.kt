@@ -111,6 +111,13 @@ class CalculatorViewModel @Inject constructor(
         persistWorkingJob()
     }
 
+    fun onQuantityChange(raw: String) {
+        val filtered = raw.filter { it.isDigit() }
+        _uiState.update { it.copy(quantity = filtered) }
+        recalculate()
+        persistWorkingJob()
+    }
+
     private fun persistWorkingJob() {
         val state = _uiState.value
         viewModelScope.launch {

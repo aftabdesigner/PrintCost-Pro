@@ -109,7 +109,7 @@ fun QuotesScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Quotes", style = MaterialTheme.typography.headlineMedium)
+        Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Quotes"), style = MaterialTheme.typography.headlineMedium)
         TextFieldLine("Search by customer or quote number", state.query, onQuery)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "all", contentType = "filter") {

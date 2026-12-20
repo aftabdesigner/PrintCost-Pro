@@ -138,7 +138,6 @@ fun TemplateReviewRoute(
     val symbol by viewModel.symbol.collectAsStateWithLifecycle()
     val palette = pressQuotePalette()
     val preview = starterState(mode, CalculatorUiState())
-    var showReview by remember { mutableStateOf(true) }
     Column(
         Modifier
             .fillMaxSize()
@@ -150,7 +149,7 @@ fun TemplateReviewRoute(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
-            Text("Review sample costs", style = MaterialTheme.typography.titleLarge)
+            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Review sample costs"), style = MaterialTheme.typography.titleLarge)
         }
         Text("Sample rates · Replace with your shop costs.", color = palette.mut)
         Spacer(Modifier.height(12.dp))
@@ -172,32 +171,10 @@ fun TemplateReviewRoute(
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(8.dp))
-        PrimaryAction("Use reviewed costs ✓", onClick = { showReview = true })
+        Text("These are example costs. Check that they match your shop before using them in a quote.", color = palette.mut)
         Spacer(Modifier.height(8.dp))
-    }
-    if (showReview) {
-        androidx.compose.material3.ModalBottomSheet(
-            onDismissRequest = { showReview = false },
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        ) {
-            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Use these rates?", style = MaterialTheme.typography.headlineMedium)
-                    Text("✕", modifier = Modifier.clickable { showReview = false }.padding(8.dp))
-                }
-                Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(palette.tone),
-                    contentAlignment = Alignment.Center,
-                ) { Text("✓", color = palette.accent, style = MaterialTheme.typography.titleLarge) }
-                Text("These are example costs. Check that they match your shop before using them in a quote.")
-                PrimaryAction("I reviewed the rates", onClick = { viewModel.useTemplate(mode, onUse) })
-                Text(
-                    "Cancel",
-                    color = palette.accent,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).clickable { showReview = false }.padding(12.dp),
-                )
-            }
-        }
+        PrimaryAction(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "I reviewed the rates"), onClick = { viewModel.useTemplate(mode, onUse) })
+        Spacer(Modifier.height(8.dp))
     }
 }
 

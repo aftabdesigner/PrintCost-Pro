@@ -137,6 +137,7 @@ fun CalculatorRoute(
             onMode = viewModel::onMode,
             onUpdate = viewModel::update,
             onStep = viewModel::stepQuantity,
+            onQuantity = viewModel::onQuantityChange,
             onReset = viewModel::resetStarter,
             onSaveRecipe = { viewModel.saveRecipe(false) },
             onCreateQuote = viewModel::createQuote,
@@ -157,6 +158,7 @@ fun CalculatorScreen(
     onMode: (PrintMode) -> Unit,
     onUpdate: ((CalculatorUiState) -> CalculatorUiState) -> Unit,
     onStep: (Int) -> Unit,
+    onQuantity: (String) -> Unit = {},
     onReset: () -> Unit,
     onSaveRecipe: () -> Unit,
     onCreateQuote: () -> Unit,
@@ -297,7 +299,7 @@ fun CalculatorScreen(
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Order quantity", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Order quantity"), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     Box(
                         Modifier
                             .size(48.dp)
@@ -308,7 +310,7 @@ fun CalculatorScreen(
                     ) { Text("−", color = palette.accent, style = MaterialTheme.typography.titleLarge) }
                     BasicTextField(
                         value = state.quantity,
-                        onValueChange = { value -> if (value.all { it.isDigit() }) onUpdate { it.copy(quantity = value) } },
+                        onValueChange = onQuantity,
                         modifier = Modifier.width(56.dp),
                         textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, color = palette.ink),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -372,7 +374,7 @@ fun CalculatorScreen(
                     )
                 }
             }
-            item(key = "result", contentType = "result") {
+            item(key = "result-${state.quantity}-${state.result.grossProfit}-${state.result.suggestedPrice}", contentType = "result") {
                 ResultCard(state, symbol)
             }
             item(key = "compare", contentType = "compare") {
@@ -387,7 +389,7 @@ fun CalculatorScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Compare order sizes", color = palette.accent, style = MaterialTheme.typography.titleMedium)
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Compare order sizes"), color = palette.accent, style = MaterialTheme.typography.titleMedium)
                     Text("↗", color = palette.accent)
                 }
             }

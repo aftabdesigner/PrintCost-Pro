@@ -74,25 +74,37 @@ fun AppNavHost() {
                             destination?.hasRoute<CalculatorStarterRoute>() == true,
                         onClick = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.Calculate,
-                        label = "Home",
+                        label = com.printcostpro.core.common.locale.LocaleCatalog.t(
+                            com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current,
+                            "Home",
+                        ),
                     )
                     PressQuoteNavItem(
                         selected = destination?.hasRoute<QuotesRoute>() == true,
                         onClick = { navController.navigate(QuotesRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.History,
-                        label = "Quotes",
+                        label = com.printcostpro.core.common.locale.LocaleCatalog.t(
+                            com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current,
+                            "Quotes",
+                        ),
                     )
                     PressQuoteNavItem(
                         selected = destination?.hasRoute<RecipesRoute>() == true,
                         onClick = { navController.navigate(RecipesRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.Inventory2,
-                        label = "Recipes",
+                        label = com.printcostpro.core.common.locale.LocaleCatalog.t(
+                            com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current,
+                            "Recipes",
+                        ),
                     )
                     PressQuoteNavItem(
                         selected = destination?.hasRoute<SettingsRoute>() == true,
                         onClick = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                         icon = Icons.Outlined.Settings,
-                        label = "Settings",
+                        label = com.printcostpro.core.common.locale.LocaleCatalog.t(
+                            com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current,
+                            "Settings",
+                        ),
                     )
                 }
             }

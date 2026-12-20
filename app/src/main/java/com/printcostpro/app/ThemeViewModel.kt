@@ -18,4 +18,10 @@ class ThemeViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5_000),
         "System",
     )
+
+    val language: StateFlow<String> = preferences.language.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        "en",
+    )
 }

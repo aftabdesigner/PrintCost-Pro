@@ -299,32 +299,26 @@ fun SplashRoute(
     LaunchedEffect(state.ready) {
         if (state.ready) onFinished()
     }
-    Crossfade(
-        targetState = state.step,
-        animationSpec = tween(motionDuration(reduced, 320)),
-        label = "firstRun",
-    ) { step ->
-        when (step) {
-            FirstRunStep.SPLASH, FirstRunStep.DONE -> StudioSplashScreen()
-            FirstRunStep.LANGUAGE -> StudioLanguageScreen(
-                state = state,
-                firstRun = true,
-                onQuery = viewModel::setLanguageQuery,
-                onSelect = viewModel::setLanguage,
-                onContinue = viewModel::continueFromLanguage,
-            )
-            FirstRunStep.INTRO -> StudioOnboardingScreen(
-                index = state.introIndex,
-                language = state.language,
-                trialQty = state.trialQty,
-                sheetRotated = state.sheetRotated,
-                onSkip = viewModel::skip,
-                onContinue = viewModel::nextIntro,
-                onBack = viewModel::backIntro,
-                onTrialQty = viewModel::setTrialQty,
-                onSheetRotated = viewModel::setSheetRotated,
-            )
-        }
+    when (state.step) {
+        FirstRunStep.SPLASH, FirstRunStep.DONE -> StudioSplashScreen()
+        FirstRunStep.LANGUAGE -> StudioLanguageScreen(
+            state = state,
+            firstRun = true,
+            onQuery = viewModel::setLanguageQuery,
+            onSelect = viewModel::setLanguage,
+            onContinue = viewModel::continueFromLanguage,
+        )
+        FirstRunStep.INTRO -> StudioOnboardingScreen(
+            index = state.introIndex,
+            language = state.language,
+            trialQty = state.trialQty,
+            sheetRotated = state.sheetRotated,
+            onSkip = viewModel::skip,
+            onContinue = viewModel::nextIntro,
+            onBack = viewModel::backIntro,
+            onTrialQty = viewModel::setTrialQty,
+            onSheetRotated = viewModel::setSheetRotated,
+        )
     }
 }
 
