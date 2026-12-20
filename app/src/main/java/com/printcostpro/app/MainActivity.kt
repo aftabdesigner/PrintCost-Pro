@@ -11,11 +11,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -64,10 +64,11 @@ class MainActivity : ComponentActivity() {
                 } else {
                     LayoutDirection.Ltr
                 }
-                val localizedContext = LocalContext.current.createConfigurationContext(configuration)
+                LaunchedEffect(language) {
+                    applyActivityLocale(locale)
+                }
                 CompositionLocalProvider(
                     LocalConfiguration provides configuration,
-                    LocalContext provides localizedContext,
                     LocalLayoutDirection provides layoutDirection,
                     LocalPressQuoteLanguage provides AppLocaleSupport.normalize(language),
                 ) {
@@ -88,5 +89,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun applyActivityLocale(locale: Locale) {
+        Locale.setDefault(locale)
+        val config = Configuration(resources.configuration)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
+        @Suppress("DEPRECATION")
+        resources.updateConfiguration(config, resources.displayMetrics)
     }
 }

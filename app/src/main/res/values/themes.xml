@@ -12,6 +12,5 @@
         <item name="postSplashScreenTheme">@style/Theme.PrintCostPro</item>
         <item name="android:windowBackground">#193FEB</item>
         <item name="android:statusBarColor">#193FEB</item>
-        <item name="android:windowSplashScreenBackground">#193FEB</item>
     </style>
 </resources>
