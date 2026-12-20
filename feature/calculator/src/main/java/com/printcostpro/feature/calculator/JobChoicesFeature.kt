@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -200,18 +201,17 @@ fun JobHomeScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PressQuoteBrandMark(size = 34.dp)
             Spacer(Modifier.size(8.dp))
-            Text(
-                "PRESSQUOTE",
+            com.printcostpro.core.designsystem.component.PressQuoteWordmark(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f, fill = false)
                     .clickable(
                         enabled = com.printcostpro.feature.calculator.BuildConfig.DEBUG,
                         onClick = onDebugLauncher,
                     ),
-                fontFamily = BarlowCondensed,
-                style = MaterialTheme.typography.headlineMedium,
-                maxLines = 1,
+                color = palette.ink,
+                fontSize = 25.sp,
             )
+            Spacer(Modifier.weight(1f))
             Row(
                 Modifier
                     .clip(RoundedCornerShape(25.dp))
@@ -229,20 +229,43 @@ fun JobHomeScreen(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(196.dp)
+                .heightIn(min = 210.dp)
                 .clip(RoundedCornerShape(23.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF214BFF), Color(0xFF132DC6)))),
         ) {
             Image(
                 painter = painterResource(R.drawable.artwork_0),
                 contentDescription = "Printed tee",
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).size(150.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 2.dp)
+                    .fillMaxWidth(0.46f)
+                    .height(168.dp),
                 contentScale = ContentScale.Fit,
             )
-            Column(Modifier.padding(20.dp)) {
+            Column(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxWidth(0.58f)
+                    .padding(start = 20.dp, end = 8.dp, top = 22.dp, bottom = 20.dp),
+            ) {
                 val lang = com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current
-                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Price a print job."), color = Color.White, fontFamily = BarlowCondensed, style = MaterialTheme.typography.displaySmall)
-                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Use your own costs and profit target."), color = Color(0xFFEAF0FF), modifier = Modifier.padding(top = 8.dp, bottom = 14.dp))
+                val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                Text(
+                    com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Price a print job."),
+                    color = Color.White,
+                    fontFamily = BarlowCondensed,
+                    fontSize = 40.sp,
+                    lineHeight = 42.sp,
+                    maxLines = 3,
+                )
+                Text(
+                    com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Use your own costs and profit target."),
+                    color = Color(0xFFEAF0FF),
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 16.dp),
+                    maxLines = 3,
+                )
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(15.dp))
@@ -252,7 +275,13 @@ fun JobHomeScreen(
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("${com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "New job")}  →", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "New job"),
+                        color = Color(0xFF101412),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (rtl) "←" else "→", color = Color(0xFF101412), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -265,7 +294,7 @@ fun JobHomeScreen(
             ChoiceCard(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Resume job"), resume, onResume)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Try a template"), style = MaterialTheme.typography.headlineMedium)
+            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Try a template"), style = MaterialTheme.typography.headlineMedium, color = palette.ink)
             Text("${com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "View all")}  ›", color = palette.accent, modifier = Modifier.clickable(onClick = onTemplates).padding(8.dp))
         }
         Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Sample rates · Review before quoting"), color = palette.mut, style = MaterialTheme.typography.bodyMedium)
@@ -294,7 +323,7 @@ fun JobHomeScreen(
                     }
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(meta.first, style = MaterialTheme.typography.titleMedium)
+                        Text(meta.first, style = MaterialTheme.typography.titleMedium, color = palette.ink)
                         Text(meta.second, color = palette.mut)
                     }
                     Text("›", color = palette.mut, style = MaterialTheme.typography.titleLarge)

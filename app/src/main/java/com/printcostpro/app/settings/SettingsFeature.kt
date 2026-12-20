@@ -315,6 +315,11 @@ fun SettingsScreen(
         Text("HELP & INFORMATION", style = MaterialTheme.typography.labelLarge)
         OutlinedButton(onClick = { onToggle { it.copy(showGuide = !state.showGuide) } }) { Text("Quick guide") }
         OutlinedButton(onClick = { onToggle { it.copy(showLegal = !state.showLegal) } }) { Text("Privacy & terms") }
+        Text(LocaleCatalog.t(state.language, "About"), style = MaterialTheme.typography.titleMedium, color = palette.ink)
+        Text(
+            "PressQuote ${com.printcostpro.app.BuildConfig.VERSION_NAME}  ·  ${LocaleCatalog.t(state.language, "Build")} ${com.printcostpro.app.BuildConfig.GIT_SHA}",
+            color = palette.mut,
+        )
         if (state.showGuide) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("At $10 cost, a 50% margin gives $20. A 50% markup gives $15.")

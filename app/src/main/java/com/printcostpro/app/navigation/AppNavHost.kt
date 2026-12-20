@@ -263,10 +263,14 @@ fun AppNavHost() {
                 QuotesScreen(
                     onOpenQuote = { id -> navController.navigate(QuoteEditorRoute(quoteId = id)) },
                     onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                    onNewQuote = { navController.navigate(JobChoicesRoute) { launchSingleTop = true } },
                 )
             }
             composable<QuoteEditorRoute> {
-                QuoteEditorScreen(onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) })
+                QuoteEditorScreen(
+                    onOpenPaywall = { reason -> navController.navigate(PaywallRoute(reason)) },
+                    onBack = { navController.popBackStack() },
+                )
             }
             composable<RecipesRoute> {
                 RecipesScreen(

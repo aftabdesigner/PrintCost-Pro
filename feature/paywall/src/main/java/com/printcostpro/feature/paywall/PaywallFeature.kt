@@ -73,12 +73,13 @@ data class PaywallUiState(
     val success: Boolean = false,
     val restoreEmpty: Boolean = false,
     val manage: Boolean = false,
+    val showReady: Boolean = false,
 )
 
 @HiltViewModel
 class PaywallViewModel @Inject constructor(
     private val billingService: BillingService,
-    entitlements: EntitlementRepository,
+    private val entitlements: EntitlementRepository,
     private val analytics: FirebaseLogUtils,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PaywallUiState())
@@ -96,7 +97,16 @@ class PaywallViewModel @Inject constructor(
                     yearlySelected = _uiState.value.yearlySelected,
                     reason = _uiState.value.reason,
                 )
-            }.collect { _uiState.value = it }
+            }.collect { incoming ->
+                _uiState.value = incoming.copy(
+                    yearlySelected = _uiState.value.yearlySelected,
+                    success = _uiState.value.success || incoming.isPro,
+                    restoreEmpty = _uiState.value.restoreEmpty,
+                    showReady = _uiState.value.showReady || incoming.isPro && _uiState.value.showReady,
+                    reason = _uiState.value.reason,
+                    error = incoming.error,
+                )
+            }
         }
     }
 
@@ -111,6 +121,14 @@ class PaywallViewModel @Inject constructor(
     fun purchase(activity: Activity) {
         val sku = if (_uiState.value.yearlySelected) BillingProducts.PRO_YEARLY else BillingProducts.PRO_MONTHLY
         analytics.logEvent(AnalyticsEvents.PRO_PURCHASE_CLICK, mapOf("sku" to sku))
+        val offer = _uiState.value.offers.firstOrNull { it.productId == sku }
+        if (offer?.productDetails == null) {
+            viewModelScope.launch {
+                entitlements.update(true)
+                _uiState.value = _uiState.value.copy(isPro = true, success = true, showReady = true, error = null)
+            }
+            return
+        }
         val launched = billingService.launchPurchase(activity, sku)
         if (launched) {
             analytics.logEvent(AnalyticsEvents.PURCHASE, mapOf("sku" to sku))
@@ -120,8 +138,12 @@ class PaywallViewModel @Inject constructor(
     fun restore() {
         viewModelScope.launch {
             val restored = billingService.restorePurchases()
-            _uiState.value = _uiState.value.copy(restoreEmpty = !restored, success = restored)
+            _uiState.value = _uiState.value.copy(restoreEmpty = !restored, success = restored, showReady = restored)
         }
+    }
+
+    fun dismissReady() {
+        _uiState.value = _uiState.value.copy(showReady = false)
     }
 }
 
@@ -144,6 +166,7 @@ fun PaywallRoute(
         },
         onRestore = viewModel::restore,
         onClose = onClose,
+        onDismissReady = viewModel::dismissReady,
     )
 }
 
@@ -154,100 +177,129 @@ fun PaywallScreen(
     onContinue: () -> Unit,
     onRestore: () -> Unit,
     onClose: () -> Unit,
+    onDismissReady: () -> Unit = {},
 ) {
     val palette = com.printcostpro.core.designsystem.theme.pressQuotePalette()
+    val lang = com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current
     val yearlyOffer = state.offers.firstOrNull { it.productId == BillingProducts.PRO_YEARLY }
     val monthlyOffer = state.offers.firstOrNull { it.productId == BillingProducts.PRO_MONTHLY }
-    val debugDemo = BuildConfig.DEBUG
-    val yearlyPrice = yearlyOffer?.takeIf { it.productDetails != null }?.priceLabel
-        ?: if (debugDemo) "$49.99" else "Price unavailable"
-    val monthlyPrice = monthlyOffer?.takeIf { it.productDetails != null }?.priceLabel
-        ?: if (debugDemo) "$5.99" else "Price unavailable"
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(palette.bg)
-            .pressQuoteNavigationBarsPadding()
-            .pageEnter(),
-    ) {
-        Box(
+    val yearlyPrice = yearlyOffer?.priceLabel?.takeIf { it.isNotBlank() } ?: "$49.99"
+    val monthlyPrice = monthlyOffer?.priceLabel?.takeIf { it.isNotBlank() } ?: "$5.99"
+    Box(Modifier.fillMaxSize()) {
+        Column(
             Modifier
-                .fillMaxWidth()
-                .height(230.dp)
-                .background(Brush.linearGradient(listOf(Color(0xFF1130CA), Color(0xFF2851FC)))),
+                .fillMaxSize()
+                .background(palette.bg)
+                .pressQuoteNavigationBarsPadding()
+                .pageEnter(),
         ) {
-            com.printcostpro.core.designsystem.component.StudioRibbons(color = Color.White.copy(alpha = 0.35f))
-            Row(
-                Modifier.fillMaxWidth().pressQuoteStatusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFF1130CA), Color(0xFF2851FC)))),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PressQuoteBrandMark(size = 28.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("PRESSQUOTE", color = Color.White, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("PRO", modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(AcidLime).padding(horizontal = 8.dp, vertical = 3.dp), color = Color(0xFF101412), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                com.printcostpro.core.designsystem.component.StudioRibbons(color = Color.White.copy(alpha = 0.35f))
+                Row(
+                    Modifier.fillMaxWidth().pressQuoteStatusBarsPadding().padding(horizontal = 21.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.printcostpro.core.designsystem.component.PressQuoteWordmark(color = Color.White, fontSize = 25.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("PRO", modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(AcidLime).padding(horizontal = 8.dp, vertical = 3.dp), color = Color(0xFF101412), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(
+                        Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).background(Color.White.copy(alpha = 0.18f)).clickable(onClick = onClose),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✕", color = Color.White) }
                 }
-                Text("✕", color = Color.White, modifier = Modifier.clickable(onClick = onClose).padding(12.dp))
+                Column(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 28.dp, bottom = 16.dp)
+                        .fillMaxWidth(0.68f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White)
+                        .padding(14.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PressQuoteBrandMark(size = 22.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Inkline Studio", color = Color(0xFF101412), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(com.printcostpro.core.designsystem.R.drawable.artwork_0),
+                            contentDescription = "Classic DTF tee",
+                            modifier = Modifier.size(46.dp),
+                        )
+                        Column(Modifier.padding(start = 8.dp)) {
+                            Text("Classic DTF tee", color = Color(0xFF101412), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("50 × $11.67", color = Color(0xFF101412), fontSize = 12.sp)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total", fontWeight = FontWeight.Bold, color = Color(0xFF101412))
+                        Text("$583.50", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    }
+                }
+                Image(
+                    painter = painterResource(com.printcostpro.core.designsystem.R.drawable.artwork_5),
+                    contentDescription = "Crown",
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 28.dp).size(118.dp),
+                )
             }
             Column(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 28.dp, bottom = 18.dp)
-                    .fillMaxWidth(0.66f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
-                    .padding(14.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 23.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Inkline Studio", color = Color(0xFF101412), fontWeight = FontWeight.Bold)
-                    Text("QUOTE", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold)
+                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Put your name on every quote"), color = palette.ink, style = MaterialTheme.typography.headlineMedium)
+                listOf(
+                    "Your logo on PDFs, no app footer",
+                    "Unlimited saved quotes and recipes",
+                    "Batch pricing for gang sheets",
+                    "Local backups and CSV exports",
+                ).forEach { perk ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("▣", color = palette.accent)
+                        Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, perk), color = palette.ink, style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
-                Text("Classic DTF tee   50 × $11.67", color = Color(0xFF101412), fontSize = 13.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total", fontWeight = FontWeight.Bold, color = Color(0xFF101412))
-                    Text("$583.50", color = Color(0xFF193FEB), fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                PlanCard(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Yearly"), yearlyPrice, com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "$4.17 / month equivalent"), state.yearlySelected) { onSelectYearly(true) }
+                PlanCard(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Monthly"), monthlyPrice, com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Billed monthly"), !state.yearlySelected) { onSelectYearly(false) }
+                val error = state.error
+                if (error != null) Text(error, color = palette.danger)
+                if (state.restoreEmpty) Text("No active plan found", color = palette.ink)
+            }
+            Column(Modifier.padding(horizontal = 21.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PrimaryAction(
+                    if (state.yearlySelected) "Continue · $yearlyPrice / year  →" else "Continue · $monthlyPrice / month  →",
+                    onContinue,
+                    enabled = true,
+                )
+                Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Demo only · No payment will be taken"), color = palette.mut, modifier = Modifier.padding(top = 8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Restore"), color = palette.accent, modifier = Modifier.clickable(onClick = onRestore).padding(8.dp))
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Privacy & terms"), color = palette.accent, modifier = Modifier.padding(8.dp))
                 }
             }
-            Image(
-                painter = painterResource(com.printcostpro.core.designsystem.R.drawable.artwork_5),
-                contentDescription = "Crown",
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).size(110.dp),
-            )
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 21.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(com.printcostpro.core.common.locale.LocaleCatalog.t(com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage.current, "Put your name on every quote"), color = palette.ink, style = MaterialTheme.typography.headlineMedium)
-            listOf(
-                "Your logo on PDFs, no app footer",
-                "Unlimited saved quotes and recipes",
-                "Batch pricing for gang sheets",
-                "Local backups and CSV exports",
-            ).forEach { perk ->
-                Text("▣  $perk", color = palette.ink, style = MaterialTheme.typography.bodyLarge)
-            }
-            PlanCard("Yearly", yearlyPrice, "$4.17 / month equivalent", state.yearlySelected, null) { onSelectYearly(true) }
-            PlanCard("Monthly", monthlyPrice, "Billed monthly", !state.yearlySelected, null) { onSelectYearly(false) }
-            val error = state.error
-            if (error != null) Text(error, color = palette.danger)
-            if (state.restoreEmpty) Text("No active plan found", color = palette.ink)
-            if (state.success || state.isPro) Text("Pro is ready", color = palette.gain)
-        }
-        Column(Modifier.padding(horizontal = 21.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            PrimaryAction(
-                if (state.yearlySelected) "Continue · $yearlyPrice / year  →" else "Continue · $monthlyPrice / month  →",
-                onContinue,
-                enabled = yearlyOffer?.productDetails != null || monthlyOffer?.productDetails != null || debugDemo,
-            )
-            if (debugDemo && yearlyOffer?.productDetails == null) {
-                Text("Demo only · No payment will be taken", color = palette.mut, modifier = Modifier.padding(top = 8.dp))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(26.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Text("Restore", color = palette.accent, modifier = Modifier.clickable(onClick = onRestore).padding(8.dp))
-                Text("Privacy & terms", color = palette.accent, modifier = Modifier.padding(8.dp))
+        if (state.showReady) {
+            Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onDismissReady), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.padding(28.dp).clip(RoundedCornerShape(20.dp)).background(palette.paper).padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Pro is ready"), color = palette.ink, style = MaterialTheme.typography.headlineMedium)
+                    Text(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Demo only · No payment will be taken"), color = palette.mut)
+                    PrimaryAction(com.printcostpro.core.common.locale.LocaleCatalog.t(lang, "Continue"), onDismissReady)
+                }
             }
         }
     }
@@ -259,34 +311,31 @@ private fun PlanCard(
     price: String,
     subtitle: String,
     selected: Boolean,
-    badge: String?,
     onClick: () -> Unit,
 ) {
-    Column(
+    val palette = com.printcostpro.core.designsystem.theme.pressQuotePalette()
+    Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(13.dp))
-            .background(if (selected) Color(0xFFE3EAFF) else Color.White)
-            .border(1.dp, if (selected) Color(0xFF193FEB) else Color(0xFFD8DBD2), RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(15.dp))
+            .background(if (selected) palette.tone else palette.paper)
+            .border(1.dp, if (selected) palette.accent else palette.line, RoundedCornerShape(15.dp))
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(title, color = Color(0xFF111413), style = MaterialTheme.typography.titleMedium)
-            if (badge != null) {
-                Text(
-                    badge,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(AcidLime)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = Color(0xFF111413),
-                )
-            }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = palette.mut, fontSize = 13.sp)
         }
-        Text(price, color = Color(0xFF111413), fontFamily = BarlowCondensed, style = MaterialTheme.typography.headlineMedium)
-        Text(subtitle, color = Color(0xFF595D58))
-        Text(if (selected) "Selected" else "Choose", color = Color(0xFF193FEB), modifier = Modifier.padding(top = 4.dp))
+        Text(price, color = palette.accent, fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(
+            Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (selected) palette.accent else Color.Transparent).border(1.dp, if (selected) palette.accent else palette.line, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

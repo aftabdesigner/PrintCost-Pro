@@ -852,7 +852,7 @@ object LocaleCatalog {
 
     fun t(language: String, key: String): String {
         val pack = packs[language] ?: packs["en"].orEmpty()
-        return pack[key] ?: packs["en"]?.get(key) ?: key
+        return pack[key] ?: StudioCopy.t(language, key) ?: packs["en"]?.get(key) ?: key
     }
 
     fun search(query: String): List<AppLocale> {

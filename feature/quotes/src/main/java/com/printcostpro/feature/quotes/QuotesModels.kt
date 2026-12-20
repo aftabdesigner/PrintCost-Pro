@@ -51,6 +51,8 @@ data class QuoteEditorUiState(
     val showBelowCost: Boolean = false,
     val previewAnyway: Boolean = false,
     val createdAtEpochMs: Long = 0L,
+    val customerNameError: String? = null,
+    val quoteNumberEdited: Boolean = false,
 )
 
 sealed interface QuotesEvent {

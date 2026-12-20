@@ -1,8 +1,12 @@
 package com.printcostpro.core.common.quote
 
 object QuoteValidation {
-    fun customerNameError(name: String): String? {
-        return if (name.trim().isEmpty()) "Enter the customer name before preview." else null
+    fun customerNameError(name: String, language: String = "en"): String? {
+        return if (name.trim().isEmpty()) {
+            com.printcostpro.core.common.locale.LocaleCatalog.t(language, "Enter the customer name before preview.")
+        } else {
+            null
+        }
     }
 
     fun quoteNumberError(

@@ -2,7 +2,10 @@ package com.printcostpro.feature.recipes
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,19 +16,30 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.printcostpro.core.common.locale.LocaleCatalog
+import com.printcostpro.core.designsystem.component.PressQuoteChip
+import com.printcostpro.core.designsystem.locale.LocalPressQuoteLanguage
+import com.printcostpro.core.designsystem.theme.ProductGradients
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -207,129 +221,162 @@ fun RecipesScreen(
     onDuplicate: (CostRecipe) -> Unit,
     onOpenPaywall: (String) -> Unit,
 ) {
+    val lang = LocalPressQuoteLanguage.current
     val visibleStarters = starters.filter { starter ->
         (state.methodFilter == null || starter.mode == state.methodFilter) &&
             (state.query.isBlank() || starter.name.contains(state.query, true))
     }
+    val visibleMine = state.recipes.filter { recipe ->
+        (state.methodFilter == null || recipe.mode == state.methodFilter) &&
+            (state.query.isBlank() || recipe.name.contains(state.query, true))
+    }
     val palette = pressQuotePalette()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.bg)
             .pressQuoteStatusBarsPadding()
             .pageEnter()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title", contentType = "header") {
-            Text("Recipes", style = MaterialTheme.typography.headlineMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(LocaleCatalog.t(lang, "Recipes"), style = MaterialTheme.typography.headlineMedium, color = palette.ink)
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(palette.paper)
+                        .border(1.dp, palette.line, CircleShape)
+                        .clickable {
+                            if (state.limitReached) onOpenPaywall("unlimited_recipes") else onNew()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+", color = palette.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
         item(key = "search", contentType = "search") {
-            TextFieldLine("Search recipes", state.query, { v -> onDraft { it.copy(query = v) } })
+            TextFieldLine(LocaleCatalog.t(lang, "Search recipes"), state.query, { v -> onDraft { it.copy(query = v) } })
         }
         item(key = "filters", contentType = "filters") {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item(key = "all", contentType = "filter") {
-                    FilterChip(selected = state.methodFilter == null, onClick = { onDraft { it.copy(methodFilter = null) } }, label = { Text("All methods") })
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(palette.paper)
+                    .border(1.dp, palette.line, RoundedCornerShape(15.dp))
+                    .clickable { onDraft { it.copy(showMethodPicker = !state.showMethodPicker) } }
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
+                    .heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("▤", color = palette.accent, modifier = Modifier.padding(end = 10.dp))
+                Text(
+                    if (state.methodFilter == null) LocaleCatalog.t(lang, "All methods") else modeLabel(state.methodFilter),
+                    color = palette.ink,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    if (state.isPro) "PRO" else "${state.recipes.size} / 5 ${LocaleCatalog.t(lang, "free")}",
+                    color = palette.accent,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(if (rtl) "‹" else "›", color = palette.mut, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        if (state.showMethodPicker) {
+            item(key = "method_picker", contentType = "filters") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    PressQuoteChip(LocaleCatalog.t(lang, "All methods"), state.methodFilter == null, { onDraft { it.copy(methodFilter = null, showMethodPicker = false) } })
                 }
-                items(PrintMode.entries, key = { it.name }, contentType = { "filter" }) { mode ->
-                    FilterChip(
-                        selected = state.methodFilter == mode,
-                        onClick = { onDraft { it.copy(methodFilter = mode) } },
-                        label = { Text(mode.name.replace('_', ' ')) },
-                    )
+                PrintMode.entries.forEach { mode ->
+                    PressQuoteChip(modeLabel(mode), state.methodFilter == mode, { onDraft { it.copy(methodFilter = mode, showMethodPicker = false) } }, Modifier.padding(top = 8.dp))
                 }
             }
         }
         if (state.limitReached) {
             item(key = "limit", contentType = "limit") {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Free limit reached. Upgrade or delete an item.")
-                        OutlinedButton(onClick = { onOpenPaywall("unlimited_recipes") }) { Text("Upgrade to Pro") }
-                    }
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.warn).clickable { onOpenPaywall("unlimited_recipes") }.padding(14.dp),
+                ) {
+                    Text("Free limit reached. Upgrade or delete an item.", color = palette.amber)
                 }
             }
         }
         item(key = "mine_header", contentType = "header") {
-            Text("MY RECIPES", style = MaterialTheme.typography.labelLarge)
+            Text(LocaleCatalog.t(lang, "MY RECIPES"), color = palette.mut, style = MaterialTheme.typography.labelLarge, letterSpacing = 0.6.sp)
         }
-        if (state.recipes.isEmpty()) {
+        if (visibleMine.isEmpty()) {
             item(key = "mine_empty", contentType = "empty") {
-                EmptyState("Save your usual costs as a recipe.", "Create a recipe to reuse it on the next job.")
-                PrimaryAction("New recipe", onClick = {
-                    if (state.limitReached) onOpenPaywall("unlimited_recipes") else onNew()
-                })
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(palette.tone)
+                        .clickable { if (state.limitReached) onOpenPaywall("unlimited_recipes") else onNew() }
+                        .padding(horizontal = 16.dp, vertical = 20.dp)
+                        .heightIn(min = 63.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(LocaleCatalog.t(lang, "Save your usual costs as a recipe."), color = palette.accent, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                    Text("+", color = palette.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
             }
         } else {
-            items(state.recipes, key = { "recipe_${it.id}" }, contentType = { "recipe" }) { recipe ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(recipe.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${recipe.mode.name.replace('_', ' ')}  ·  40% margin")
-                        Spacer(Modifier.height(4.dp))
-                        OutlinedButton(
-                            onClick = { onApplyRecipe(recipe.id) },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text("Use recipe") }
-                        OutlinedButton(
-                            onClick = { onDraft { it.copy(actionsForId = recipe.id) } },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text("Recipe actions") }
-                    }
-                }
+            items(visibleMine, key = { "recipe_${it.id}" }, contentType = { "recipe" }) { recipe ->
+                RecipeStudioCard(
+                    name = recipe.name,
+                    mode = recipe.mode,
+                    artwork = artworkFor(recipe.mode),
+                    starter = false,
+                    onUse = { onApplyRecipe(recipe.id) },
+                    onMore = { onDraft { it.copy(actionsForId = recipe.id) } },
+                )
             }
         }
         item(key = "starter_header", contentType = "header") {
-            Text("STARTER COLLECTION", style = MaterialTheme.typography.labelLarge)
+            Text(LocaleCatalog.t(lang, "STARTER COLLECTION"), color = palette.mut, style = MaterialTheme.typography.labelLarge, letterSpacing = 0.6.sp)
         }
         if (visibleStarters.isEmpty()) {
             item(key = "no_match", contentType = "empty") {
-                Text("No matching recipes")
-                OutlinedButton(onClick = { onDraft { it.copy(query = "", methodFilter = null) } }) { Text("Clear filters") }
+                Text(LocaleCatalog.t(lang, "No matching recipes"), color = palette.mut)
+                PressQuoteChip(LocaleCatalog.t(lang, "Clear filters"), false, { onDraft { it.copy(query = "", methodFilter = null) } })
             }
         } else {
             items(visibleStarters, key = { it.name }, contentType = { "starter" }) { starter ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Image(painterResource(starter.artwork), contentDescription = starter.name, modifier = Modifier.size(72.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(starter.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${starter.mode.name.replace('_', ' ')}  ·  40% margin")
-                            Spacer(Modifier.height(4.dp))
-                            OutlinedButton(
-                                onClick = { onApplyStarter(starter.mode) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text("Use recipe") }
-                        }
-                    }
-                }
+                RecipeStudioCard(
+                    name = starter.name,
+                    mode = starter.mode,
+                    artwork = starter.artwork,
+                    starter = true,
+                    onUse = { onApplyStarter(starter.mode) },
+                    onMore = {},
+                )
             }
         }
         val editing = state.editing
         if (editing != null) {
             item(key = "editor", contentType = "editor") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (editing.id == 0L) "New recipe" else "Edit recipe", style = MaterialTheme.typography.titleLarge)
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(palette.paper).border(1.dp, palette.line, RoundedCornerShape(17.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(if (editing.id == 0L) LocaleCatalog.t(lang, "New recipe") else "Edit recipe", style = MaterialTheme.typography.titleLarge, color = palette.ink)
                     TextFieldLine("Recipe name", state.draftName, { v -> onDraft { it.copy(draftName = v) } })
-                    OutlinedButton(onClick = { onDraft { it.copy(showMethodPicker = true) } }) {
-                        Text("Print method  ·  ${state.draftMode.name.replace('_', ' ')}")
-                    }
+                    PressQuoteChip("Print method  ·  ${modeLabel(state.draftMode)}", true, { onDraft { it.copy(showMethodPicker = true) } })
                     if (state.showMethodPicker) {
                         PrintMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = state.draftMode == mode,
-                                onClick = { onDraft { it.copy(draftMode = mode, showMethodPicker = false) } },
-                                label = { Text(mode.name.replace('_', ' ')) },
-                            )
+                            PressQuoteChip(modeLabel(mode), state.draftMode == mode, { onDraft { it.copy(draftMode = mode, showMethodPicker = false) } })
                         }
                     }
                     NumericField("Target margin", state.draftMargin, { v -> onDraft { it.copy(draftMargin = v) } }, suffix = "%")
-                    PrimaryAction("Save recipe", onSave)
-                    OutlinedButton(onClick = { onDraft { it.copy(editing = null) } }) { Text("Cancel") }
+                    PrimaryAction(LocaleCatalog.t(lang, "Save recipe"), onSave)
+                    PressQuoteChip("Cancel", false, { onDraft { it.copy(editing = null) } })
                 }
             }
         }
@@ -338,14 +385,17 @@ fun RecipesScreen(
             val recipe = state.recipes.firstOrNull { it.id == actionsId }
             if (recipe != null) {
                 item(key = "actions", contentType = "sheet") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Recipe actions", style = MaterialTheme.typography.titleLarge)
-                        OutlinedButton(onClick = { onApplyRecipe(recipe.id) }) { Text("Load") }
-                        OutlinedButton(onClick = { onEdit(recipe) }) { Text("Edit recipe") }
-                        OutlinedButton(onClick = {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(palette.paper).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Recipe actions", style = MaterialTheme.typography.titleLarge, color = palette.ink)
+                        PressQuoteChip("Load", false, { onApplyRecipe(recipe.id) })
+                        PressQuoteChip("Edit recipe", false, { onEdit(recipe) })
+                        PressQuoteChip("Duplicate", false, {
                             if (state.limitReached) onOpenPaywall("unlimited_recipes") else onDuplicate(recipe)
-                        }) { Text("Duplicate") }
-                        OutlinedButton(onClick = { onDraft { it.copy(pendingDeleteId = recipe.id, actionsForId = null) } }) { Text("Delete") }
+                        })
+                        PressQuoteChip("Delete", false, { onDraft { it.copy(pendingDeleteId = recipe.id, actionsForId = null) } })
                     }
                 }
             }
@@ -353,13 +403,82 @@ fun RecipesScreen(
         val deleteId = state.pendingDeleteId
         if (deleteId != null) {
             item(key = "delete", contentType = "dialog") {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Delete recipe?")
-                    Text("This cannot be undone.")
-                    OutlinedButton(onClick = { onDelete(deleteId) }) { Text("Delete") }
-                    OutlinedButton(onClick = { onDraft { it.copy(pendingDeleteId = null) } }) { Text("Cancel") }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.paper).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Delete recipe?", color = palette.ink, style = MaterialTheme.typography.titleLarge)
+                    Text("This cannot be undone.", color = palette.mut)
+                    PressQuoteChip("Delete", true, { onDelete(deleteId) })
+                    PressQuoteChip("Cancel", false, { onDraft { it.copy(pendingDeleteId = null) } })
                 }
             }
         }
     }
+}
+
+@Composable
+private fun RecipeStudioCard(
+    name: String,
+    mode: PrintMode,
+    artwork: Int,
+    starter: Boolean,
+    onUse: () -> Unit,
+    onMore: () -> Unit,
+) {
+    val palette = pressQuotePalette()
+    val lang = LocalPressQuoteLanguage.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val colors = ProductGradients[mode.ordinal.coerceIn(0, ProductGradients.lastIndex)]
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(17.dp))
+            .background(palette.paper)
+            .border(1.dp, palette.line, RoundedCornerShape(17.dp))
+            .clickable(onClick = onUse)
+            .padding(10.dp)
+            .heightIn(min = 114.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(90.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(colors)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(painterResource(artwork), contentDescription = name, modifier = Modifier.size(82.dp), contentScale = ContentScale.Fit)
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("${modeLabel(mode)}  ·  40% margin", color = palette.mut, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(LocaleCatalog.t(lang, "Use recipe"), color = palette.accent, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.size(8.dp))
+                Text(if (rtl) "←" else "→", color = palette.accent, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (!starter) {
+            Text("···", color = palette.mut, modifier = Modifier.clickable(onClick = onMore).padding(12.dp), fontSize = 20.sp)
+        }
+    }
+}
+
+private fun modeLabel(mode: PrintMode?): String = when (mode) {
+    PrintMode.DTF_DTG -> "DTF / DTG"
+    PrintMode.EMBROIDERY -> "Embroidery"
+    PrintMode.SUBLIMATION -> "Sublimation"
+    PrintMode.SCREEN_PRINT -> "Screen Print"
+    PrintMode.GANG_SHEET -> "Gang sheet"
+    null -> "All methods"
+}
+
+private fun artworkFor(mode: PrintMode): Int = when (mode) {
+    PrintMode.DTF_DTG -> R.drawable.artwork_0
+    PrintMode.EMBROIDERY -> R.drawable.artwork_1
+    PrintMode.SUBLIMATION -> R.drawable.artwork_2
+    PrintMode.SCREEN_PRINT -> R.drawable.artwork_3
+    PrintMode.GANG_SHEET -> R.drawable.artwork_4
 }

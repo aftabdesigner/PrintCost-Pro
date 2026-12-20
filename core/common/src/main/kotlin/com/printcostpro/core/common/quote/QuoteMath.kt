@@ -51,4 +51,20 @@ object QuoteMath {
         val safePrefix = prefix.ifBlank { "Q" }
         return "$safePrefix-$year-${serial.toString().padStart(4, '0')}"
     }
+
+    fun nextUnusedQuoteNumber(
+        prefix: String,
+        existingNumbers: Iterable<String>,
+        startSerial: Int,
+        year: Int = 2026,
+    ): Pair<String, Int> {
+        var serial = startSerial.coerceAtLeast(1)
+        var candidate = nextQuoteNumber(prefix, serial, year)
+        val taken = existingNumbers.map { it.trim().lowercase() }.toSet()
+        while (candidate.trim().lowercase() in taken) {
+            serial += 1
+            candidate = nextQuoteNumber(prefix, serial, year)
+        }
+        return candidate to serial
+    }
 }

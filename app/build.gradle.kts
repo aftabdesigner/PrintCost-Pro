@@ -23,6 +23,16 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+        val gitSha = runCatching {
+            ProcessBuilder("git", "rev-parse", "--short", "HEAD")
+                .directory(rootDir)
+                .start()
+                .inputStream
+                .bufferedReader()
+                .readText()
+                .trim()
+        }.getOrDefault("unknown")
+        buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -53,6 +63,9 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("pq.screenshot.dir", System.getProperty("pq.screenshot.dir") ?: "/opt/cursor/artifacts/visual-verification/after")
+        }
     }
     packaging {
         resources {
@@ -97,5 +110,9 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("com.google.dagger:hilt-android-testing:2.56.2")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.compose.ui:ui-test-manifest")
     kspTest("com.google.dagger:hilt-compiler:2.56.2")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

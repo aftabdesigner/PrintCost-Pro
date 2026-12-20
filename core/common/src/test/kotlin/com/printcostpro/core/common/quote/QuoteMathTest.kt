@@ -5,6 +5,17 @@ import org.junit.Test
 
 class QuoteMathTest {
     @Test
+    fun nextUnusedQuoteNumber_skipsTakenSerials() {
+        val (number, serial) = QuoteMath.nextUnusedQuoteNumber(
+            prefix = "Q",
+            existingNumbers = listOf("Q-2026-0001", "Q-2026-0002"),
+            startSerial = 1,
+        )
+        assertThat(number).isEqualTo("Q-2026-0003")
+        assertThat(serial).isEqualTo(3)
+    }
+
+    @Test
     fun handbookTaxExample_matches612_68() {
         val amounts = QuoteMath.amounts(
             subtotal = 583.50,

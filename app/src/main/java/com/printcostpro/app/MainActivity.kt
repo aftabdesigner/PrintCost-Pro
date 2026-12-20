@@ -5,6 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -38,8 +41,9 @@ class MainActivity : ComponentActivity() {
     private val touchEventGuard = TouchEventGuard()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splash.setOnExitAnimationListener { provider -> provider.remove() }
         enableEdgeToEdge()
         window.setBackgroundDrawableResource(com.printcostpro.app.R.color.pressquote_blue)
         (application as? PrintCostApp)?.startDeferredWork()
@@ -54,6 +58,12 @@ class MainActivity : ComponentActivity() {
                     else -> isSystemInDarkTheme()
                 }
                 val reduced = rememberReducedMotion()
+                val view = LocalView.current
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !dark
+                    controller.isAppearanceLightNavigationBars = !dark
+                }
                 val locale = Locale.forLanguageTag(AppLocaleSupport.languageTag(language))
                 val configuration = Configuration(LocalConfiguration.current).apply {
                     setLocale(locale)

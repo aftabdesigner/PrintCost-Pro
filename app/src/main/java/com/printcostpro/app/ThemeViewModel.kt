@@ -15,13 +15,13 @@ class ThemeViewModel @Inject constructor(
 ) : ViewModel() {
     val theme: StateFlow<String> = preferences.theme.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
+        SharingStarted.Eagerly,
         "System",
     )
 
     val language: StateFlow<String> = preferences.language.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        "en",
+        SharingStarted.Eagerly,
+        preferences.languageNow(),
     )
 }

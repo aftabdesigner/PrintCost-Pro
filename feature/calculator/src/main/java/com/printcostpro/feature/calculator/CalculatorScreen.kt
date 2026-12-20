@@ -192,14 +192,9 @@ fun CalculatorScreen(
         ) {
             PressQuoteBrandMark(size = 35.dp)
             Spacer(Modifier.width(8.dp))
-            Text(
-                "PRESSQUOTE",
-                modifier = Modifier.weight(1f),
-                fontFamily = BarlowCondensed,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                fontSize = 29.sp,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            com.printcostpro.core.designsystem.component.PressQuoteWordmark(
+                modifier = Modifier.weight(1f, fill = false),
+                fontSize = 25.sp,
             )
             Text(
                 "${state.currencyCode} · $unitLabel",

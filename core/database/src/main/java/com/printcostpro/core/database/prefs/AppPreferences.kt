@@ -1,5 +1,6 @@
 package com.printcostpro.core.database.prefs
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.printcostpro.core.common.di.IoDispatcher
 import com.printcostpro.core.common.model.CurrencySettings
 import com.printcostpro.core.common.model.UnitSystem
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -19,8 +21,16 @@ import javax.inject.Singleton
 @Singleton
 class AppPreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
+    @ApplicationContext private val context: Context,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
+    private val localePrefs = context.getSharedPreferences("pressquote_locale", Context.MODE_PRIVATE)
+
+    fun languageNow(): String = localePrefs.getString(LANGUAGE_SYNC, null)?.ifBlank { null } ?: "en"
+
+    fun persistLanguageSync(code: String) {
+        localePrefs.edit().putString(LANGUAGE_SYNC, code.ifBlank { "en" }).commit()
+    }
     val currency: Flow<CurrencySettings> = dataStore.data.map { prefs ->
         CurrencySettings(
             code = prefs[CURRENCY_CODE] ?: "USD",
@@ -49,7 +59,13 @@ class AppPreferences @Inject constructor(
     }
 
     val language: Flow<String> = dataStore.data.map { prefs ->
-        prefs[LANGUAGE] ?: "en"
+        val stored = prefs[LANGUAGE]
+        if (!stored.isNullOrBlank()) {
+            persistLanguageSync(stored)
+            stored
+        } else {
+            languageNow()
+        }
     }
 
     val theme: Flow<String> = dataStore.data.map { prefs ->
@@ -114,8 +130,10 @@ class AppPreferences @Inject constructor(
     }
 
     suspend fun setLanguage(code: String) = withContext(ioDispatcher) {
+        val normalized = code.ifBlank { "en" }
+        persistLanguageSync(normalized)
         dataStore.edit { prefs ->
-            prefs[LANGUAGE] = code.ifBlank { "en" }
+            prefs[LANGUAGE] = normalized
         }
     }
 
@@ -132,6 +150,21 @@ class AppPreferences @Inject constructor(
             prefs[QUOTE_SERIAL] = next + 1
         }
         next
+    }
+
+    suspend fun peekQuoteSerial(): Int = withContext(ioDispatcher) {
+        var current = 1
+        dataStore.edit { prefs ->
+            current = prefs[QUOTE_SERIAL] ?: 1
+        }
+        current
+    }
+
+    suspend fun advanceQuoteSerialPast(serial: Int) = withContext(ioDispatcher) {
+        dataStore.edit { prefs ->
+            val current = prefs[QUOTE_SERIAL] ?: 1
+            if (serial + 1 > current) prefs[QUOTE_SERIAL] = serial + 1
+        }
     }
 
     suspend fun setDraftJson(json: String?) = withContext(ioDispatcher) {
@@ -173,5 +206,6 @@ class AppPreferences @Inject constructor(
         val WORKING_JOB_JSON = stringPreferencesKey("working_job_json")
         val CUSTOM_JOB_JSON = stringPreferencesKey("custom_job_json")
         val PRICED_CURRENCY = stringPreferencesKey("priced_currency")
+        const val LANGUAGE_SYNC = "language"
     }
 }

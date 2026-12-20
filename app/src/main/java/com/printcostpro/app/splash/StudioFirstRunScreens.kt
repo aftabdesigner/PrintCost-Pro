@@ -117,6 +117,13 @@ fun StudioSplashScreen(onContinue: (() -> Unit)? = null) {
             .clickable(enabled = onContinue != null) { onContinue?.invoke() }
             .semantics { contentDescription = "PressQuote splash" },
     ) {
+        val splashView = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            val activity = splashView.context as? android.app.Activity
+            if (activity != null) {
+                androidx.core.view.WindowCompat.getInsetsController(activity.window, splashView).isAppearanceLightStatusBars = false
+            }
+        }
         StudioDotField()
         StudioRibbons(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(420.dp),
@@ -129,11 +136,8 @@ fun StudioSplashScreen(onContinue: (() -> Unit)? = null) {
         ) {
             AssemblingPqMark(pProgress = p.value, qProgress = q.value, modifier = Modifier.size(118.dp))
             Spacer(Modifier.height(26.dp))
-            Text(
-                "PRESSQUOTE",
+            com.printcostpro.core.designsystem.component.PressQuoteWordmark(
                 color = Color.White.copy(alpha = word.value),
-                fontFamily = BarlowCondensed,
-                fontWeight = FontWeight.Bold,
                 fontSize = 52.sp,
                 modifier = Modifier.offset(y = ((1f - word.value) * 14f).dp),
             )

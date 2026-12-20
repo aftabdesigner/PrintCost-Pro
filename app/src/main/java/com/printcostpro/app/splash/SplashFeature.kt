@@ -149,6 +149,7 @@ class SplashViewModel @Inject constructor(
 
     fun setLanguage(code: String) {
         _uiState.value = _uiState.value.copy(language = code)
+        preferences.persistLanguageSync(code)
         viewModelScope.launch { preferences.setLanguage(code) }
     }
 
@@ -242,6 +243,7 @@ class LanguageViewModel @Inject constructor(
 
     fun setLanguage(code: String) {
         _uiState.value = _uiState.value.copy(language = code)
+        preferences.persistLanguageSync(code)
         viewModelScope.launch { preferences.setLanguage(code) }
     }
 
@@ -359,13 +361,9 @@ fun SplashScreen() {
         ) {
             PressQuoteBrandMark(size = 120.dp)
             Spacer(Modifier.height(16.dp))
-            Text(
-                "PRESSQUOTE",
+            com.printcostpro.core.designsystem.component.PressQuoteWordmark(
                 color = Color.White,
-                fontFamily = BarlowCondensed,
-                fontWeight = FontWeight.Bold,
-                fontSize = 58.sp,
-                maxLines = 1,
+                fontSize = 52.sp,
             )
             Text(
                 "Cost it. Quote it. Print it.",

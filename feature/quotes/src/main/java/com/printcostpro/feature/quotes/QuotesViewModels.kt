@@ -214,6 +214,12 @@ class QuoteEditorViewModel @Inject constructor(
 
     fun preview() {
         viewModelScope.launch {
+            val nameError = com.printcostpro.core.common.quote.QuoteValidation.customerNameError(_uiState.value.customerName)
+            if (nameError != null) {
+                _uiState.update { it.copy(customerNameError = nameError, error = nameError, showPreview = false) }
+                return@launch
+            }
+            resolveQuoteNumberIfNeeded()
             val error = validate() ?: quoteNumberConflict()
             if (error != null) {
                 _uiState.update { it.copy(error = error) }
@@ -245,6 +251,12 @@ class QuoteEditorViewModel @Inject constructor(
     fun exportPdf(save: Boolean = true, share: Boolean = true) {
         viewModelScope.launch {
             analytics.logEvent(AnalyticsEvents.QUOTE_PDF_EXPORT_CLICK)
+            val nameError = com.printcostpro.core.common.quote.QuoteValidation.customerNameError(_uiState.value.customerName)
+            if (nameError != null) {
+                _uiState.update { it.copy(customerNameError = nameError, error = nameError, showPreview = false) }
+                return@launch
+            }
+            resolveQuoteNumberIfNeeded()
             val state = _uiState.value
             val error = validate() ?: quoteNumberConflict()
             if (error != null) {
@@ -285,6 +297,9 @@ class QuoteEditorViewModel @Inject constructor(
                     createdAtEpochMs = System.currentTimeMillis(),
                 )
                 val id = if (save) quoteRepository.save(job) else job.id
+                if (save && id > 0L) {
+                    _uiState.update { it.copy(quoteId = id, quoteNumber = job.quoteNumber) }
+                }
                 val shop = shopProfileRepository.get()
                 val result = pdfGenerator.generate(
                     PdfQuoteRequest(
@@ -341,7 +356,28 @@ class QuoteEditorViewModel @Inject constructor(
         return com.printcostpro.core.common.quote.QuoteValidation.quoteNumberError(
             state.quoteNumber,
             existing,
-            currentNumber = if (state.quoteId > 0L) state.quoteNumber else null,
+            currentNumber = if (state.quoteId > 0L) {
+                quoteRepository.get(state.quoteId)?.quoteNumber ?: state.quoteNumber
+            } else {
+                null
+            },
         )
+    }
+
+    private suspend fun resolveQuoteNumberIfNeeded() {
+        val state = _uiState.value
+        if (state.quoteId > 0L) return
+        val existing = quoteRepository.all().map { it.quoteNumber }
+        val duplicate = com.printcostpro.core.common.quote.NameUniqueness.isDuplicate(state.quoteNumber, existing, null)
+        if (!duplicate) return
+        if (state.quoteNumberEdited) return
+        val shop = shopProfileRepository.get()
+        val (candidate, serial) = QuoteMath.nextUnusedQuoteNumber(
+            prefix = shop.quotePrefix,
+            existingNumbers = existing,
+            startSerial = preferences.peekQuoteSerial(),
+        )
+        preferences.advanceQuoteSerialPast(serial)
+        _uiState.update { it.copy(quoteNumber = candidate) }
     }
 }
